@@ -1,10 +1,11 @@
 "use client";
 
-import { useState, useEffect } from "react";
+import { useState } from "react";
 import { createPortal } from "react-dom";
 import { BookOpen, Calendar, CalendarClock, CheckSquare, FileText, Plus, X } from "lucide-react";
 import { createActivity } from "@/app/(dashboard)/kegiatan/actions";
 import { useToast } from "@/components/ui/toast-provider";
+import { useIsMounted } from "@/lib/use-is-mounted";
 
 type Option = { id: string; name: string; active?: boolean };
 type ProgramOption = { id: string; name: string; organization_id?: string | null };
@@ -118,10 +119,7 @@ export function ActivityForm({
     }
   }
 
-  const [mounted, setMounted] = useState(false);
-  useEffect(() => {
-    setMounted(true);
-  }, []);
+  const mounted = useIsMounted();
 
   const modalContent = open ? (
     <div className="fixed inset-0 z-[100] flex items-end sm:items-center justify-center bg-black/60 backdrop-blur-xs p-0 sm:p-4 overflow-y-auto">

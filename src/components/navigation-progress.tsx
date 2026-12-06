@@ -1,28 +1,30 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { usePathname, useSearchParams } from "next/navigation";
 
 export function NavigationProgress() {
   const pathname = usePathname();
   const searchParams = useSearchParams();
-  const [isNavigating, setIsNavigating] = useState(false);
-  const [progress, setProgress] = useState(0);
+  const currentKey = `${pathname}?${searchParams.toString()}`;
+  const currentKeyRef = useRef(currentKey);
+  const timersRef = useRef<ReturnType<typeof setTimeout>[]>([]);
 
-  // When pathname or searchParams change, mark navigation as complete
+  const [navState, setNavState] = useState<{ fromKey: string; progress: number } | null>(null);
+
   useEffect(() => {
-    setIsNavigating(false);
-    setProgress(100);
-
-    const timer = setTimeout(() => {
-      setProgress(0);
-    }, 250);
-
-    return () => clearTimeout(timer);
-  }, [pathname, searchParams]);
+    currentKeyRef.current = currentKey;
+    timersRef.current.forEach(clearTimeout);
+    timersRef.current = [];
+  }, [currentKey]);
 
   // Intercept click on internal links to provide instant feedback
   useEffect(() => {
+    const clearTimers = () => {
+      timersRef.current.forEach(clearTimeout);
+      timersRef.current = [];
+    };
+
     const handleAnchorClick = (event: MouseEvent) => {
       const target = event.target as HTMLElement | null;
       const anchor = target?.closest("a") as HTMLAnchorElement | null;
@@ -52,26 +54,25 @@ export function NavigationProgress() {
         (currentUrl.pathname !== targetUrl.pathname ||
           currentUrl.search !== targetUrl.search)
       ) {
-        setIsNavigating(true);
-        setProgress(25);
+        clearTimers();
+        const originKey = currentKeyRef.current;
+        setNavState({ fromKey: originKey, progress: 25 });
 
-        const t1 = setTimeout(() => setProgress(65), 100);
-        const t2 = setTimeout(() => setProgress(85), 350);
-
-        return () => {
-          clearTimeout(t1);
-          clearTimeout(t2);
-        };
+        const t1 = setTimeout(() => setNavState({ fromKey: originKey, progress: 65 }), 100);
+        const t2 = setTimeout(() => setNavState({ fromKey: originKey, progress: 85 }), 350);
+        timersRef.current = [t1, t2];
       }
     };
 
     document.addEventListener("click", handleAnchorClick, true);
     return () => {
+      clearTimers();
       document.removeEventListener("click", handleAnchorClick, true);
     };
   }, []);
 
-  if (!isNavigating && progress === 0) return null;
+  if (!navState || navState.fromKey !== currentKey) return null;
+  const progress = navState.progress;
 
   return (
     <div
@@ -82,7 +83,7 @@ export function NavigationProgress() {
         className="h-full bg-gradient-to-r from-[#22c55e] via-[#c8ef70] to-[#0f6849] transition-all duration-300 ease-out shadow-[0_0_12px_rgba(200,239,112,0.8)]"
         style={{
           width: `${progress}%`,
-          opacity: progress === 100 ? 0 : 1,
+          opacity: 1,
         }}
       />
     </div>

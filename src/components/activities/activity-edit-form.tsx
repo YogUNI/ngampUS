@@ -1,9 +1,10 @@
 "use client";
 
-import { useState, useEffect } from "react";
+import { useState } from "react";
 import { createPortal } from "react-dom";
 import { BookOpen, PencilLine, X } from "lucide-react";
 import { updateActivity } from "@/app/(dashboard)/kegiatan/actions";
+import { useIsMounted } from "@/lib/use-is-mounted";
 
 import { useToast } from "@/components/ui/toast-provider";
 
@@ -55,7 +56,7 @@ export function ActivityEditForm({
 }) {
   const [open, setOpen] = useState(false);
   const [loading, setLoading] = useState(false);
-  const [mounted, setMounted] = useState(false);
+  const mounted = useIsMounted();
 
   // Fully controlled form state
   const [judul, setJudul] = useState(activity.judul);
@@ -76,30 +77,23 @@ export function ActivityEditForm({
 
   const { showToast } = useToast();
 
-  useEffect(() => {
-    setMounted(true);
-  }, []);
-
-  // Reset all form state to latest activity data every time modal opens
-  useEffect(() => {
-    if (open) {
-      setJudul(activity.judul);
-      setDeskripsi(activity.deskripsi || "");
-      setJenisItem(activity.jenis_item);
-      setKategori(activity.kategori);
-      setPrioritas(activity.prioritas);
-      setTanggalMulai(activity.tanggal_mulai || "");
-      setDeadlineStatus(activity.deadline_status as "terjadwal" | "belum_ditentukan");
-      setDeadline(activity.deadline || "");
-      setJamDeadline(formatTimeInput(activity.jam_deadline));
-      setSelectedSemesterId(activity.semester_id || "");
-      setSelectedOrgId(activity.organization_id || "");
-      setSelectedProgramId(activity.program_id || "");
-      setSelectedCourseId(activity.course_id || "");
-      setIsPortfolio(activity.is_portfolio ?? PORTFOLIO_CATEGORIES.includes(activity.kategori));
-      setPeranPortfolio(activity.peran_portfolio || "");
-    }
-  }, [open, activity]);
+  function resetFormToActivity() {
+    setJudul(activity.judul);
+    setDeskripsi(activity.deskripsi || "");
+    setJenisItem(activity.jenis_item);
+    setKategori(activity.kategori);
+    setPrioritas(activity.prioritas);
+    setTanggalMulai(activity.tanggal_mulai || "");
+    setDeadlineStatus(activity.deadline_status as "terjadwal" | "belum_ditentukan");
+    setDeadline(activity.deadline || "");
+    setJamDeadline(formatTimeInput(activity.jam_deadline));
+    setSelectedSemesterId(activity.semester_id || "");
+    setSelectedOrgId(activity.organization_id || "");
+    setSelectedProgramId(activity.program_id || "");
+    setSelectedCourseId(activity.course_id || "");
+    setIsPortfolio(activity.is_portfolio ?? PORTFOLIO_CATEGORIES.includes(activity.kategori));
+    setPeranPortfolio(activity.peran_portfolio || "");
+  }
 
   const availablePrograms = selectedOrgId
     ? programs.filter((p) => p.organization_id === selectedOrgId)
@@ -381,7 +375,10 @@ export function ActivityEditForm({
   return (
     <>
       <button
-        onClick={() => setOpen(true)}
+        onClick={() => {
+          resetFormToActivity();
+          setOpen(true);
+        }}
         title={`Ubah ${activity.judul}`}
         className="grid h-9 w-9 place-items-center rounded-lg text-[var(--muted)] transition hover:bg-[#dcefe4] hover:text-[var(--brand)]"
       >

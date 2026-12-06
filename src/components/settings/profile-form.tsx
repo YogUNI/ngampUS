@@ -1,6 +1,6 @@
 "use client";
 
-import { useState, useRef, useTransition, useEffect } from "react";
+import { useState, useRef, useTransition, useEffect, useSyncExternalStore } from "react";
 import Image from "next/image";
 import Link from "next/link";
 import {
@@ -87,24 +87,34 @@ export function ProfileForm({ profile, email }: { profile: Profile | null; email
   const [isLoggingOut, setIsLoggingOut] = useState(false);
 
   // Inactivity timeout settings (in minutes)
-  const [idleTimeout, setIdleTimeout] = useState<number>(30);
-
-  useEffect(() => {
-    try {
-      const stored = localStorage.getItem("ngampus_idle_timeout_mins");
-      if (stored) {
-        const val = parseInt(stored, 10);
-        if (!isNaN(val) && val >= 5 && val <= 240) {
-          setIdleTimeout(val);
+  const idleTimeout = useSyncExternalStore(
+    (callback) => {
+      window.addEventListener("storage", callback);
+      window.addEventListener("ngampus-idle-timeout-change", callback);
+      return () => {
+        window.removeEventListener("storage", callback);
+        window.removeEventListener("ngampus-idle-timeout-change", callback);
+      };
+    },
+    () => {
+      try {
+        const stored = localStorage.getItem("ngampus_idle_timeout_mins");
+        if (stored) {
+          const val = parseInt(stored, 10);
+          if (!isNaN(val) && val >= 5 && val <= 240) {
+            return val;
+          }
         }
-      }
-    } catch {}
-  }, []);
+      } catch {}
+      return 30;
+    },
+    () => 30
+  );
 
   const handleIdleTimeoutChange = (minutes: number) => {
-    setIdleTimeout(minutes);
     try {
       localStorage.setItem("ngampus_idle_timeout_mins", String(minutes));
+      window.dispatchEvent(new Event("ngampus-idle-timeout-change"));
       showToast(`Batas waktu otomatis logout diatur ke ${minutes} menit.`, "success");
     } catch {}
   };

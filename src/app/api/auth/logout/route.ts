@@ -19,7 +19,6 @@ export async function POST(request: NextRequest) {
             cookieStore.set(name, value, options);
             res.cookies.set(name, value, {
               ...options,
-              httpOnly: true,
               sameSite: "lax",
               secure: process.env.NODE_ENV === "production",
               path: "/",
@@ -40,7 +39,6 @@ export async function POST(request: NextRequest) {
       res.cookies.set(c.name, "", {
         maxAge: 0,
         path: "/",
-        httpOnly: true,
         sameSite: "lax",
         secure: process.env.NODE_ENV === "production",
       });

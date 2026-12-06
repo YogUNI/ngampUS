@@ -1,12 +1,24 @@
 "use client";
 
-import { useState, useEffect } from "react";
+import { useState, useEffect, useSyncExternalStore } from "react";
 import { createPortal } from "react-dom";
 import { format, addMonths } from "date-fns";
 import { BookOpen, Calendar, ChevronRight, GraduationCap, Sparkles, X } from "lucide-react";
 import { createSemester } from "@/app/(dashboard)/semester/actions";
 import { useToast } from "@/components/ui/toast-provider";
+import { useIsMounted } from "@/lib/use-is-mounted";
 import { SpotlightTour, TourStep } from "./spotlight-tour";
+
+const ONBOARDING_STORAGE_EVENT = "ngampus-onboarding-storage";
+
+function subscribeOnboardingStorage(callback: () => void) {
+  window.addEventListener("storage", callback);
+  window.addEventListener(ONBOARDING_STORAGE_EVENT, callback);
+  return () => {
+    window.removeEventListener("storage", callback);
+    window.removeEventListener(ONBOARDING_STORAGE_EVENT, callback);
+  };
+}
 
 const TOUR_STEPS: TourStep[] = [
   {
@@ -45,8 +57,8 @@ export function OnboardingWizard({
   userId: string;
   userName: string;
 }) {
-  const [mounted, setMounted] = useState(false);
-  const [step, setStep] = useState<"idle" | "semester_setup" | "tour_prompt" | "tour_active">("idle");
+  const mounted = useIsMounted();
+  const [stepOverride, setStepOverride] = useState<"idle" | "semester_setup" | "tour_prompt" | "tour_active" | null>(null);
   const [submitting, setSubmitting] = useState(false);
 
   // Form states with smart defaults
@@ -64,29 +76,32 @@ export function OnboardingWizard({
   const tourStorageKey = `ngampus_tour_completed_${userId}`;
   const setupDismissedKey = `ngampus_setup_dismissed_${userId}`;
 
+  const isTourDone = useSyncExternalStore(
+    subscribeOnboardingStorage,
+    () => localStorage.getItem(tourStorageKey) === "true",
+    () => true
+  );
+  const isDismissed = useSyncExternalStore(
+    subscribeOnboardingStorage,
+    () => sessionStorage.getItem(setupDismissedKey) === "true",
+    () => true
+  );
+
+  const defaultStep: "idle" | "semester_setup" | "tour_prompt" =
+    !hasSemesters && !isDismissed ? "semester_setup" : !isTourDone ? "tour_prompt" : "idle";
+  const step = stepOverride ?? defaultStep;
+
   useEffect(() => {
-    setMounted(true);
-
-    const isTourDone = localStorage.getItem(tourStorageKey);
-    const isDismissed = sessionStorage.getItem(setupDismissedKey);
-
-    if (!hasSemesters && !isDismissed) {
-      setStep("semester_setup");
-    } else if (!isTourDone) {
-      // User already has semester but never toured
-      setStep("tour_prompt");
-    }
-
     // Listen to manual restart tour trigger from sidebar
     const handleStartTour = () => {
-      setStep("tour_active");
+      setStepOverride("tour_active");
     };
 
     window.addEventListener("start-ngampus-tour", handleStartTour);
     return () => {
       window.removeEventListener("start-ngampus-tour", handleStartTour);
     };
-  }, [hasSemesters, tourStorageKey, setupDismissedKey]);
+  }, []);
 
   async function handleSemesterSubmit(e: React.FormEvent<HTMLFormElement>) {
     e.preventDefault();
@@ -101,7 +116,7 @@ export function OnboardingWizard({
       await createSemester(formData);
       showToast("Semester berhasil dibuat!", "success");
       // Transition to tour prompt
-      setStep("tour_prompt");
+      setStepOverride("tour_prompt");
     } catch (err: unknown) {
       const msg = err instanceof Error ? err.message : "Gagal membuat semester.";
       showToast(msg, "error");
@@ -112,21 +127,24 @@ export function OnboardingWizard({
 
   function handleDismissSetup() {
     sessionStorage.setItem(setupDismissedKey, "true");
-    setStep("idle");
+    window.dispatchEvent(new Event(ONBOARDING_STORAGE_EVENT));
+    setStepOverride("idle");
   }
 
   function handleStartTour() {
-    setStep("tour_active");
+    setStepOverride("tour_active");
   }
 
   function handleSkipTour() {
     localStorage.setItem(tourStorageKey, "true");
-    setStep("idle");
+    window.dispatchEvent(new Event(ONBOARDING_STORAGE_EVENT));
+    setStepOverride("idle");
   }
 
   function handleCompleteTour() {
     localStorage.setItem(tourStorageKey, "true");
-    setStep("idle");
+    window.dispatchEvent(new Event(ONBOARDING_STORAGE_EVENT));
+    setStepOverride("idle");
     showToast("Selamat menggunakan nGampUS! 🎉", "success");
   }
 

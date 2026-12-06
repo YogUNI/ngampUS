@@ -175,8 +175,8 @@ export function ModuleQuizModal({
               <Trophy size={32} />
             </div>
 
-            <span className="mt-4 inline-block font-mono text-[11px] font-black uppercase tracking-widest text-[#0f6849]">
-              [EVALUATION REPORT // SCORE CARD]
+            <span className="mt-4 inline-block text-xs font-bold uppercase tracking-wider text-[#0f6849]">
+              Hasil Evaluasi Kuis
             </span>
 
             <h3 className="font-display mt-1 text-3xl font-black text-[#10261b]">

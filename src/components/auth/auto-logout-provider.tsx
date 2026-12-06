@@ -116,7 +116,6 @@ export function AutoLogoutProvider({ children }: { children: React.ReactNode }) 
   // Periodic heartbeat checker every 1000ms
   useEffect(() => {
     if (!isProtectedRoute) {
-      setWarningOpen(false);
       return;
     }
 
@@ -152,7 +151,7 @@ export function AutoLogoutProvider({ children }: { children: React.ReactNode }) 
       {children}
 
       {/* ── Modal Dialog Peringatan Sesi Habis (Idle Warning) ── */}
-      {warningOpen && (
+      {isProtectedRoute && warningOpen && (
         <div
           role="dialog"
           aria-modal="true"

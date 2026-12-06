@@ -1,7 +1,8 @@
 "use client";
 
-import React, { useState, useRef, useEffect } from "react";
+import React, { useState, useRef } from "react";
 import { createPortal } from "react-dom";
+import { useIsMounted } from "@/lib/use-is-mounted";
 import {
   ZoomIn,
   ZoomOut,
@@ -30,8 +31,20 @@ interface ImageCropModalProps {
   defaultAspectRatio?: AspectRatioMode;
 }
 
-export function ImageCropModal({
-  isOpen,
+export function ImageCropModal(props: ImageCropModalProps) {
+  const mounted = useIsMounted();
+  if (!mounted || !props.isOpen || !props.imageSrc) return null;
+
+  return (
+    <ImageCropModalContent
+      key={`${props.imageSrc}-${props.defaultAspectRatio ?? "square"}`}
+      {...props}
+      imageSrc={props.imageSrc}
+    />
+  );
+}
+
+function ImageCropModalContent({
   imageSrc,
   onClose,
   onSave,
@@ -40,7 +53,7 @@ export function ImageCropModal({
   shape = "circle",
   allowAspectRatioChange = false,
   defaultAspectRatio = "square",
-}: ImageCropModalProps) {
+}: Omit<ImageCropModalProps, "isOpen" | "imageSrc"> & { imageSrc: string }) {
   const [zoom, setZoom] = useState(1);
   const [rotation, setRotation] = useState(0);
   const [position, setPosition] = useState({ x: 0, y: 0 });
@@ -49,24 +62,8 @@ export function ImageCropModal({
   const [aspectRatio, setAspectRatio] = useState<AspectRatioMode>(defaultAspectRatio);
   const [fitMode, setFitMode] = useState<"cover" | "contain">("contain");
   const [bgColor, setBgColor] = useState<"white" | "transparent">("white");
-  const [mounted, setMounted] = useState(false);
 
   const imageRef = useRef<HTMLImageElement | null>(null);
-
-  useEffect(() => {
-    setMounted(true);
-  }, []);
-
-  // Reset state whenever new image is loaded or modal opened
-  useEffect(() => {
-    if (imageSrc && isOpen) {
-      setZoom(1);
-      setRotation(0);
-      setPosition({ x: 0, y: 0 });
-      setAspectRatio(defaultAspectRatio);
-      setFitMode("contain");
-    }
-  }, [imageSrc, isOpen, defaultAspectRatio]);
 
   // Dragging handlers for mouse & touch
   const handleMouseDown = (e: React.MouseEvent) => {
@@ -207,8 +204,6 @@ export function ImageCropModal({
     onSave(dataUrl);
     onClose();
   };
-
-  if (!isOpen || !imageSrc || !mounted) return null;
 
   return createPortal(
     <div className="fixed inset-0 z-[999] flex items-center justify-center p-4 overflow-y-auto">

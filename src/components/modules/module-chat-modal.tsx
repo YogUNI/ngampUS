@@ -45,50 +45,58 @@ export function ModuleChatModal({
   const [loading, setLoading] = useState(false);
   const [clearing, setClearing] = useState(false);
   const [confirmClearOpen, setConfirmClearOpen] = useState(false);
-  const [fetchingHistory, setFetchingHistory] = useState(false);
+  const [loadedModuleId, setLoadedModuleId] = useState<string | null>(null);
+  const fetchingHistory = isOpen && loadedModuleId !== moduleId;
   const [userProfile, setUserProfile] = useState<{ avatar_url?: string | null; full_name?: string | null } | null>(null);
   const messagesEndRef = useRef<HTMLDivElement | null>(null);
   const { showToast } = useToast();
 
-  const initialGreeting = {
+  const buildInitialGreeting = () => ({
     role: "assistant" as const,
     content: `Halo! Saya **ngampUS AI Tutor** untuk mata kuliah ${courseName || "ini"}, pertemuan ke-${pertemuan} (${moduleTopik}).${
       fileName ? ` Dokumen modul **"${fileName}"** sudah terhubung dan siap dibedah.` : ""
     } Apa konsep, rumus, atau soal yang ingin kamu tanyakan?`,
-  };
+  });
 
   useEffect(() => {
-    if (isOpen) {
-      const supabase = createClient();
-      supabase.auth.getUser().then(({ data: { user } }) => {
-        if (user) {
-          supabase
-            .from("profiles")
-            .select("full_name, avatar_url")
-            .eq("id", user.id)
-            .maybeSingle()
-            .then(({ data }) => {
-              if (data) setUserProfile(data);
-            });
-        }
-      });
+    if (!isOpen) return;
 
-      getModuleChatHistory(moduleId)
-        .then((hist) => {
-          if (hist && hist.length > 0) {
-            setMessages(
-              hist.map((h: { role: string; content: string }) => ({
-                role: h.role === "assistant" ? ("assistant" as const) : ("user" as const),
-                content: h.content,
-              }))
-            );
-          } else {
-            setMessages([initialGreeting]);
-          }
-        })
-        .catch(() => {})
-        .finally(() => setFetchingHistory(false));
-    }
+    const greeting = {
+      role: "assistant" as const,
+      content: `Halo! Saya **ngampUS AI Tutor** untuk mata kuliah ${courseName || "ini"}, pertemuan ke-${pertemuan} (${moduleTopik}).${
+        fileName ? ` Dokumen modul **"${fileName}"** sudah terhubung dan siap dibedah.` : ""
+      } Apa konsep, rumus, atau soal yang ingin kamu tanyakan?`,
+    };
+
+    const supabase = createClient();
+    supabase.auth.getUser().then(({ data: { user } }) => {
+      if (user) {
+        supabase
+          .from("profiles")
+          .select("full_name, avatar_url")
+          .eq("id", user.id)
+          .maybeSingle()
+          .then(({ data }) => {
+            if (data) setUserProfile(data);
+          });
+      }
+    });
+
+    getModuleChatHistory(moduleId)
+      .then((hist) => {
+        if (hist && hist.length > 0) {
+          setMessages(
+            hist.map((h: { role: string; content: string }) => ({
+              role: h.role === "assistant" ? ("assistant" as const) : ("user" as const),
+              content: h.content,
+            }))
+          );
+        } else {
+          setMessages([greeting]);
+        }
+      })
+      .catch(() => {})
+      .finally(() => setLoadedModuleId(moduleId));
   }, [isOpen, moduleId, pertemuan, moduleTopik, courseName, fileName]);
 
   useEffect(() => {
@@ -101,7 +109,7 @@ export function ModuleChatModal({
     setClearing(true);
     try {
       await clearModuleChatHistory(moduleId);
-      setMessages([initialGreeting]);
+      setMessages([buildInitialGreeting()]);
       setConfirmClearOpen(false);
       showToast("Percakapan berhasil direset.", "success");
     } catch {

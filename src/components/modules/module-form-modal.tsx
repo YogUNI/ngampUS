@@ -238,7 +238,7 @@ export function ModuleFormModal({
                   </span>
                   <div>
                     <span className="stamp-badge border-[#0f6849]/20 bg-[#dff3e5] text-[#0f6849]">
-                      {isEdit ? "CODEX // EDIT MODUL" : "CODEX // MODUL BARU"}
+                      {isEdit ? "Edit Modul" : "Modul Baru"}
                     </span>
                     <h2 className="font-display text-lg sm:text-xl font-black tracking-tight text-[#10261b] mt-0.5">
                       {isEdit ? "Edit Arsip Modul Kuliah" : "Tambah Dokumen & Modul Kuliah"}

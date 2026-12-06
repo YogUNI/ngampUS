@@ -1,6 +1,6 @@
 "use client";
 
-import React, { createContext, useContext, useEffect, useState, useCallback } from "react";
+import React, { createContext, useContext, useEffect, useCallback, useSyncExternalStore } from "react";
 import { usePathname } from "next/navigation";
 
 export type Theme = "light" | "dark";
@@ -14,6 +14,31 @@ interface ThemeContextType {
 const ThemeContext = createContext<ThemeContextType | undefined>(undefined);
 
 export const THEME_STORAGE_KEY = "ngampus-theme";
+const THEME_CHANGE_EVENT = "ngampus-theme-change";
+
+function getClientThemeSnapshot(): Theme {
+  try {
+    const stored = localStorage.getItem(THEME_STORAGE_KEY);
+    if (stored === "light" || stored === "dark") {
+      return stored;
+    }
+    return window.matchMedia("(prefers-color-scheme: dark)").matches ? "dark" : "light";
+  } catch {
+    return "light";
+  }
+}
+
+function subscribeTheme(callback: () => void) {
+  const mediaQuery = window.matchMedia("(prefers-color-scheme: dark)");
+  window.addEventListener("storage", callback);
+  window.addEventListener(THEME_CHANGE_EVENT, callback);
+  mediaQuery.addEventListener("change", callback);
+  return () => {
+    window.removeEventListener("storage", callback);
+    window.removeEventListener(THEME_CHANGE_EVENT, callback);
+    mediaQuery.removeEventListener("change", callback);
+  };
+}
 
 function applyThemeToDom(t: Theme, path?: string) {
   if (typeof window === "undefined") return;
@@ -48,65 +73,29 @@ function applyThemeToDom(t: Theme, path?: string) {
 }
 
 export function ThemeProvider({ children }: { children: React.ReactNode }) {
-  const [theme, setThemeState] = useState<Theme>("light");
+  const theme = useSyncExternalStore(
+    subscribeTheme,
+    getClientThemeSnapshot,
+    (): Theme => "light"
+  );
   const pathname = usePathname();
-
-  useEffect(() => {
-    // Read from localStorage or system preference on mount
-    let initial: Theme = "light";
-    try {
-      const stored = localStorage.getItem(THEME_STORAGE_KEY) as Theme | null;
-      if (stored === "light" || stored === "dark") {
-        initial = stored;
-      } else {
-        const prefersDark = window.matchMedia("(prefers-color-scheme: dark)").matches;
-        initial = prefersDark ? "dark" : "light";
-      }
-    } catch {
-      initial = "light";
-    }
-
-    setThemeState(initial);
-    applyThemeToDom(initial, window.location.pathname);
-
-    const mediaQuery = window.matchMedia("(prefers-color-scheme: dark)");
-    const handleChange = (e: MediaQueryListEvent) => {
-      try {
-        const currentStored = localStorage.getItem(THEME_STORAGE_KEY);
-        if (!currentStored) {
-          const newTheme: Theme = e.matches ? "dark" : "light";
-          setThemeState(newTheme);
-          applyThemeToDom(newTheme, window.location.pathname);
-        }
-      } catch {}
-    };
-
-    mediaQuery.addEventListener("change", handleChange);
-    return () => mediaQuery.removeEventListener("change", handleChange);
-  }, []);
 
   useEffect(() => {
     applyThemeToDom(theme, pathname);
   }, [pathname, theme]);
 
   const setTheme = useCallback((t: Theme) => {
-    setThemeState(t);
     try {
       localStorage.setItem(THEME_STORAGE_KEY, t);
+      window.dispatchEvent(new Event(THEME_CHANGE_EVENT));
     } catch {}
     applyThemeToDom(t);
   }, []);
 
   const toggleTheme = useCallback(() => {
-    setThemeState((prev) => {
-      const next: Theme = prev === "dark" ? "light" : "dark";
-      try {
-        localStorage.setItem(THEME_STORAGE_KEY, next);
-      } catch {}
-      applyThemeToDom(next);
-      return next;
-    });
-  }, []);
+    const next: Theme = getClientThemeSnapshot() === "dark" ? "light" : "dark";
+    setTheme(next);
+  }, [setTheme]);
 
   return (
     <ThemeContext.Provider value={{ theme, setTheme, toggleTheme }}>

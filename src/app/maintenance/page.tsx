@@ -73,9 +73,9 @@ export default function MaintenancePage() {
           </span>
         </div>
 
-        <div className="flex items-center gap-1.5 rounded-full border border-white/10 bg-white/5 px-3 py-1 text-[10px] sm:text-xs font-mono text-[#9dc5aa] backdrop-blur-sm">
+        <div className="flex items-center gap-1.5 rounded-full border border-white/10 bg-white/5 px-3 py-1 text-[10px] sm:text-xs font-medium text-[#9dc5aa] backdrop-blur-sm">
           <span className="h-1.5 w-1.5 rounded-full bg-amber-400 animate-ping" />
-          <span>STATUS: MAINT_MODE</span>
+          <span>Mode Pemeliharaan</span>
         </div>
       </header>
 

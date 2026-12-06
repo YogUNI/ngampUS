@@ -1,16 +1,17 @@
 "use client";
 
-import { useState, useEffect } from "react";
-import { 
-  AlertTriangle, 
-  Sparkles, 
-  Megaphone, 
-  Wrench, 
-  ArrowUpRight, 
-  X, 
+import { useSyncExternalStore } from "react";
+import {
+  AlertTriangle,
+  Sparkles,
+  Megaphone,
+  Wrench,
+  ArrowUpRight,
+  X,
   Building2,
-  Globe 
+  Globe,
 } from "lucide-react";
+import { useIsMounted } from "@/lib/use-is-mounted";
 
 export interface BroadcastItem {
   id: string;
@@ -28,30 +29,55 @@ interface DismissableAnnouncementsProps {
   userUniversity?: string | null;
 }
 
+const EMPTY_DISMISSED_IDS: string[] = [];
+const DISMISSED_STORAGE_KEY = "ngampus_dismissed_announcements";
+const DISMISSED_EVENT = "ngampus-announcements-updated";
+
+let cachedRawDismissed: string | null = null;
+let cachedParsedDismissed: string[] = EMPTY_DISMISSED_IDS;
+
+function subscribeDismissed(callback: () => void) {
+  window.addEventListener("storage", callback);
+  window.addEventListener(DISMISSED_EVENT, callback);
+  return () => {
+    window.removeEventListener("storage", callback);
+    window.removeEventListener(DISMISSED_EVENT, callback);
+  };
+}
+
+function getDismissedSnapshot(): string[] {
+  try {
+    const saved = localStorage.getItem(DISMISSED_STORAGE_KEY);
+    if (saved === cachedRawDismissed) return cachedParsedDismissed;
+    cachedRawDismissed = saved;
+    if (!saved) {
+      cachedParsedDismissed = EMPTY_DISMISSED_IDS;
+      return cachedParsedDismissed;
+    }
+    const parsed = JSON.parse(saved);
+    cachedParsedDismissed = Array.isArray(parsed) ? parsed : EMPTY_DISMISSED_IDS;
+    return cachedParsedDismissed;
+  } catch {
+    return EMPTY_DISMISSED_IDS;
+  }
+}
+
 export function DismissableAnnouncements({
   announcements,
   userUniversity,
 }: DismissableAnnouncementsProps) {
-  const [dismissedIds, setDismissedIds] = useState<string[]>([]);
-  const [isMounted, setIsMounted] = useState(false);
-
-  useEffect(() => {
-    setIsMounted(true);
-    try {
-      const saved = localStorage.getItem("ngampus_dismissed_announcements");
-      if (saved) {
-        setDismissedIds(JSON.parse(saved));
-      }
-    } catch {
-      // ignore
-    }
-  }, []);
+  const isMounted = useIsMounted();
+  const dismissedIds = useSyncExternalStore(
+    subscribeDismissed,
+    getDismissedSnapshot,
+    () => EMPTY_DISMISSED_IDS
+  );
 
   const handleDismiss = (id: string) => {
     const next = [...dismissedIds, id];
-    setDismissedIds(next);
     try {
-      localStorage.setItem("ngampus_dismissed_announcements", JSON.stringify(next));
+      localStorage.setItem(DISMISSED_STORAGE_KEY, JSON.stringify(next));
+      window.dispatchEvent(new Event(DISMISSED_EVENT));
     } catch {
       // ignore
     }
@@ -121,12 +147,12 @@ export function DismissableAnnouncements({
                 <div className="flex-1 min-w-0">
                   <div className="flex flex-wrap items-center gap-2">
                     {isEmergency ? (
-                      <span className="font-mono text-[9px] font-black uppercase tracking-wider rounded-md bg-rose-500/20 text-rose-400 border border-rose-500/40 px-1.5 py-0.5 animate-pulse">
-                        [DARURAT KRITIS // SIARAN MENEMPEL]
+                      <span className="text-[10px] font-bold uppercase tracking-wider rounded-md bg-rose-500/20 text-rose-400 border border-rose-500/40 px-1.5 py-0.5 animate-pulse">
+                        Darurat
                       </span>
                     ) : (
-                      <span className="font-mono text-[10px] font-black uppercase tracking-wider opacity-80">
-                        [PENGUMUMAN SISTEM]
+                      <span className="text-[10px] font-bold uppercase tracking-wider opacity-80">
+                        Pengumuman
                       </span>
                     )}
                     {ann.target_university ? (

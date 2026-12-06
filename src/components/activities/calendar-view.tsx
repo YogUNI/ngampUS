@@ -1,10 +1,11 @@
 "use client";
 
-import { useState, useMemo, useEffect } from "react";
+import { useState, useMemo } from "react";
 import { createPortal } from "react-dom";
 import FullCalendar from "@fullcalendar/react";
 import dayGridPlugin from "@fullcalendar/daygrid";
 import interactionPlugin from "@fullcalendar/interaction";
+import { useIsMounted } from "@/lib/use-is-mounted";
 import {
   BookOpen,
   Calendar as CalendarIcon,
@@ -55,8 +56,7 @@ export function CalendarView({
   organizations?: Option[];
   programs?: ProgramOption[];
 }) {
-  const [mounted, setMounted] = useState(false);
-  useEffect(() => setMounted(true), []);
+  const mounted = useIsMounted();
 
   const [selectedDate, setSelectedDate] = useState<string | null>(null);
   const [activeItem, setActiveItem] = useState<{

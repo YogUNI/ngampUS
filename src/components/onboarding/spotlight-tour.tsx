@@ -3,6 +3,7 @@
 import { useEffect, useState, useCallback, useRef } from "react";
 import { createPortal } from "react-dom";
 import { ChevronLeft, ChevronRight, Sparkles, X } from "lucide-react";
+import { useIsMounted } from "@/lib/use-is-mounted";
 
 export type TourStep = {
   targetSelector: string;
@@ -11,9 +12,20 @@ export type TourStep = {
   position?: "bottom" | "top" | "left" | "right";
 };
 
-export function SpotlightTour({
+export function SpotlightTour(props: {
+  steps: TourStep[];
+  isOpen: boolean;
+  onClose: () => void;
+  onComplete: () => void;
+}) {
+  const mounted = useIsMounted();
+  if (!mounted || !props.isOpen || props.steps.length === 0) return null;
+
+  return <SpotlightTourContent {...props} />;
+}
+
+function SpotlightTourContent({
   steps,
-  isOpen,
   onClose,
   onComplete,
 }: {
@@ -24,12 +36,7 @@ export function SpotlightTour({
 }) {
   const [currentStepIndex, setCurrentStepIndex] = useState(0);
   const [targetRect, setTargetRect] = useState<DOMRect | null>(null);
-  const [mounted, setMounted] = useState(false);
   const targetElementRef = useRef<HTMLElement | null>(null);
-
-  useEffect(() => {
-    setMounted(true);
-  }, []);
 
   const currentStep = steps[currentStepIndex];
 
@@ -73,15 +80,8 @@ export function SpotlightTour({
   }, [findTargetElement]);
 
   useEffect(() => {
-    if (!isOpen) {
-      setCurrentStepIndex(0);
-      setTargetRect(null);
-      targetElementRef.current = null;
-      return;
-    }
-
-    // Scroll and update immediately
-    updateTargetRect(true);
+    // Scroll and update right after paint
+    const rafId = requestAnimationFrame(() => updateTargetRect(true));
 
     // Re-check after smooth scrolling finishes
     const timer1 = setTimeout(() => updateTargetRect(false), 200);
@@ -92,14 +92,15 @@ export function SpotlightTour({
     window.addEventListener("scroll", handleUpdate, true);
 
     return () => {
+      cancelAnimationFrame(rafId);
       clearTimeout(timer1);
       clearTimeout(timer2);
       window.removeEventListener("resize", handleUpdate);
       window.removeEventListener("scroll", handleUpdate, true);
     };
-  }, [isOpen, currentStepIndex, updateTargetRect]);
+  }, [currentStepIndex, updateTargetRect]);
 
-  if (!mounted || !isOpen || !currentStep) return null;
+  if (!currentStep) return null;
 
   function handleNext() {
     if (currentStepIndex < steps.length - 1) {

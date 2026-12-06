@@ -1,6 +1,6 @@
 "use client";
 
-import { useState, useEffect } from "react";
+import { useState, useEffect, useRef, useSyncExternalStore } from "react";
 import Image from "next/image";
 import { Download, Smartphone, Share, PlusSquare, X, CheckCircle2 } from "lucide-react";
 
@@ -11,7 +11,32 @@ interface BeforeInstallPromptEvent extends Event {
 
 // Global cached prompt event so any button on the page can trigger it
 let globalDeferredPrompt: BeforeInstallPromptEvent | null = null;
+let globalAppInstalled = false;
 let promptListenersInitialized = false;
+
+const emptySubscribe = () => () => {};
+
+function subscribePromptAvail(callback: () => void) {
+  window.addEventListener("pwa-prompt-available", callback);
+  window.addEventListener("pwa-installed", callback);
+  return () => {
+    window.removeEventListener("pwa-prompt-available", callback);
+    window.removeEventListener("pwa-installed", callback);
+  };
+}
+
+function subscribeInstalled(callback: () => void) {
+  window.addEventListener("pwa-installed", callback);
+  return () => window.removeEventListener("pwa-installed", callback);
+}
+
+function getIsStandaloneSnapshot(): boolean {
+  return (
+    globalAppInstalled ||
+    window.matchMedia("(display-mode: standalone)").matches ||
+    (window.navigator as unknown as { standalone?: boolean }).standalone === true
+  );
+}
 
 interface PwaInstallButtonProps {
   variant?: "navbar" | "mobile-icon" | "sidebar" | "hero";
@@ -19,24 +44,27 @@ interface PwaInstallButtonProps {
 }
 
 export function PwaInstallButton({ variant = "navbar", className = "" }: PwaInstallButtonProps) {
-  const [canInstall, setCanInstall] = useState(false);
-  const [isStandalone, setIsStandalone] = useState(false);
-  const [isIOS, setIsIOS] = useState(false);
+  const canInstall = useSyncExternalStore(
+    subscribePromptAvail,
+    () => Boolean(globalDeferredPrompt),
+    () => false
+  );
+  const isStandalone = useSyncExternalStore(
+    subscribeInstalled,
+    getIsStandaloneSnapshot,
+    () => false
+  );
+  const isIOS = useSyncExternalStore(
+    emptySubscribe,
+    () => /iphone|ipad|ipod/.test(window.navigator.userAgent.toLowerCase()),
+    () => false
+  );
+
   const [showIOSModal, setShowIOSModal] = useState(false);
   const [installedSuccess, setInstalledSuccess] = useState(false);
+  const successTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
 
   useEffect(() => {
-    // Check if running in standalone mode (already installed PWA)
-    const isStandaloneMode =
-      window.matchMedia("(display-mode: standalone)").matches ||
-      (window.navigator as unknown as { standalone?: boolean }).standalone === true;
-    setIsStandalone(isStandaloneMode);
-
-    // Detect iOS
-    const ua = window.navigator.userAgent.toLowerCase();
-    const isApple = /iphone|ipad|ipod/.test(ua);
-    setIsIOS(isApple);
-
     if (!promptListenersInitialized) {
       window.addEventListener("beforeinstallprompt", (e: Event) => {
         e.preventDefault();
@@ -45,32 +73,22 @@ export function PwaInstallButton({ variant = "navbar", className = "" }: PwaInst
       });
       window.addEventListener("appinstalled", () => {
         globalDeferredPrompt = null;
+        globalAppInstalled = true;
         window.dispatchEvent(new CustomEvent("pwa-installed"));
       });
       promptListenersInitialized = true;
     }
 
-    const checkPrompt = () => {
-      if (globalDeferredPrompt) {
-        setCanInstall(true);
-      }
-    };
-
-    checkPrompt();
-
-    const handlePromptAvail = () => setCanInstall(true);
     const handleInstalled = () => {
-      setCanInstall(false);
-      setIsStandalone(true);
       setInstalledSuccess(true);
-      setTimeout(() => setInstalledSuccess(false), 4000);
+      if (successTimerRef.current) clearTimeout(successTimerRef.current);
+      successTimerRef.current = setTimeout(() => setInstalledSuccess(false), 4000);
     };
 
-    window.addEventListener("pwa-prompt-available", handlePromptAvail);
     window.addEventListener("pwa-installed", handleInstalled);
 
     return () => {
-      window.removeEventListener("pwa-prompt-available", handlePromptAvail);
+      if (successTimerRef.current) clearTimeout(successTimerRef.current);
       window.removeEventListener("pwa-installed", handleInstalled);
     };
   }, []);
@@ -80,7 +98,8 @@ export function PwaInstallButton({ variant = "navbar", className = "" }: PwaInst
       globalDeferredPrompt.prompt();
       const choice = await globalDeferredPrompt.userChoice;
       if (choice.outcome === "accepted") {
-        setCanInstall(false);
+        globalDeferredPrompt = null;
+        window.dispatchEvent(new CustomEvent("pwa-prompt-available"));
       }
       globalDeferredPrompt = null;
       return;

@@ -378,12 +378,10 @@ export function MobileTopbar({
   activeSemester?: string; 
   role?: string; 
 }) {
-  const [open, setOpen] = useState(false);
   const pathname = usePathname();
-
-  useEffect(() => {
-    setOpen(false);
-  }, [pathname]);
+  const [openPath, setOpenPath] = useState<string | null>(null);
+  const open = openPath === pathname;
+  const setOpen = (next: boolean) => setOpenPath(next ? pathname : null);
 
   async function signOut() {
     const isStandalone =

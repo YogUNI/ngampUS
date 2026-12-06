@@ -1,11 +1,12 @@
 "use client";
 
-import React, { useEffect, useRef, useState } from "react";
+import React, { useEffect, useRef, useSyncExternalStore } from "react";
 import dynamic from "next/dynamic";
 import { PosterFallback } from "@/remotion/components/PosterFallback";
 import { HeroStory } from "@/remotion/compositions/HeroStory";
 import { TIMING } from "@/remotion/timing";
 import type { PlayerRef } from "@remotion/player";
+import { useIsMounted } from "@/lib/use-is-mounted";
 
 const RemotionPlayer = dynamic(
   () => import("@remotion/player").then((mod) => mod.Player),
@@ -15,25 +16,21 @@ const RemotionPlayer = dynamic(
   }
 );
 
+function subscribeReducedMotion(callback: () => void) {
+  const mql = window.matchMedia("(prefers-reduced-motion: reduce)");
+  mql.addEventListener("change", callback);
+  return () => mql.removeEventListener("change", callback);
+}
+
 export function HeroRemotionPlayer() {
   const containerRef = useRef<HTMLDivElement>(null);
   const playerRef = useRef<PlayerRef>(null);
-  const [prefersReducedMotion, setPrefersReducedMotion] = useState<boolean>(false);
-  const [mounted, setMounted] = useState<boolean>(false);
-
-  useEffect(() => {
-    setMounted(true);
-
-    const mql = window.matchMedia("(prefers-reduced-motion: reduce)");
-    setPrefersReducedMotion(mql.matches);
-
-    const handleChange = (e: MediaQueryListEvent) => {
-      setPrefersReducedMotion(e.matches);
-    };
-
-    mql.addEventListener("change", handleChange);
-    return () => mql.removeEventListener("change", handleChange);
-  }, []);
+  const mounted = useIsMounted();
+  const prefersReducedMotion = useSyncExternalStore(
+    subscribeReducedMotion,
+    () => window.matchMedia("(prefers-reduced-motion: reduce)").matches,
+    () => false
+  );
 
   // Pause when offscreen, resume loop when in viewport to conserve GPU & battery
   // Synchronized with splash screen 'ngampus:reveal' event

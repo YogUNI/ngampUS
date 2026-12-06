@@ -1,54 +1,76 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useEffect, useState, useSyncExternalStore } from "react";
 import Image from "next/image";
 import { Download, X, Share, PlusSquare, Smartphone } from "lucide-react";
+import { useIsMounted } from "@/lib/use-is-mounted";
 
 interface BeforeInstallPromptEvent extends Event {
   prompt: () => Promise<void>;
   userChoice: Promise<{ outcome: "accepted" | "dismissed" }>;
 }
 
+const emptySubscribe = () => () => {};
+const PWA_DISMISSED_KEY = "ngampus-pwa-dismissed";
+const PWA_DISMISSED_EVENT = "ngampus-pwa-dismissed-change";
+
+function subscribePwaDismissed(callback: () => void) {
+  window.addEventListener("storage", callback);
+  window.addEventListener(PWA_DISMISSED_EVENT, callback);
+  return () => {
+    window.removeEventListener("storage", callback);
+    window.removeEventListener(PWA_DISMISSED_EVENT, callback);
+  };
+}
+
+function getStandaloneSnapshot(): boolean {
+  return (
+    window.matchMedia("(display-mode: standalone)").matches ||
+    (window.navigator as unknown as { standalone?: boolean }).standalone === true
+  );
+}
+
+function getDismissedSnapshot(): boolean {
+  try {
+    return sessionStorage.getItem(PWA_DISMISSED_KEY) === "true";
+  } catch {
+    return true;
+  }
+}
+
 export function PwaRegister() {
+  const isMounted = useIsMounted();
   const [deferredPrompt, setDeferredPrompt] = useState<BeforeInstallPromptEvent | null>(null);
   const [isInstallable, setIsInstallable] = useState(false);
-  const [isIOS, setIsIOS] = useState(false);
-  const [isStandalone, setIsStandalone] = useState(false);
-  const [dismissed, setDismissed] = useState(true); // default true until checked
+
+  const isStandalone = useSyncExternalStore(emptySubscribe, getStandaloneSnapshot, () => true);
+  const isIOS = useSyncExternalStore(
+    emptySubscribe,
+    () => /iphone|ipad|ipod/.test(window.navigator.userAgent.toLowerCase()),
+    () => false
+  );
+  const dismissed = useSyncExternalStore(subscribePwaDismissed, getDismissedSnapshot, () => true);
 
   useEffect(() => {
     // 1. Register Service Worker
-    if (typeof window !== "undefined" && "serviceWorker" in navigator) {
-      window.addEventListener("load", () => {
+    if ("serviceWorker" in navigator) {
+      const registerSw = () => {
         navigator.serviceWorker
           .register("/sw.js")
-          .then((reg) => {
-            // Successfully registered
-          })
           .catch((err) => {
             console.error("SW registration failed: ", err);
           });
-      });
+      };
+      if (document.readyState === "complete") {
+        registerSw();
+      } else {
+        window.addEventListener("load", registerSw, { once: true });
+      }
     }
 
-    // 2. Check if already installed / running standalone (PWA mode)
-    const isStandaloneMode =
-      window.matchMedia("(display-mode: standalone)").matches ||
-      (window.navigator as unknown as { standalone?: boolean }).standalone === true;
+    if (isStandalone) return;
 
-    setIsStandalone(isStandaloneMode);
-    if (isStandaloneMode) return; // Don't show prompt if already installed!
-
-    // 3. Check dismissed flag from sessionStorage (so we don't spam every page navigation)
-    const isDismissed = sessionStorage.getItem("ngampus-pwa-dismissed") === "true";
-    setDismissed(isDismissed);
-
-    // 4. Detect iOS devices
-    const userAgent = window.navigator.userAgent.toLowerCase();
-    const isIosDevice = /iphone|ipad|ipod/.test(userAgent);
-    setIsIOS(isIosDevice);
-
-    // 5. Listen for Android / Chrome install prompt
+    // 2. Listen for Android / Chrome install prompt
     const handleBeforeInstallPrompt = (e: Event) => {
       e.preventDefault();
       setDeferredPrompt(e as BeforeInstallPromptEvent);
@@ -60,7 +82,7 @@ export function PwaRegister() {
     return () => {
       window.removeEventListener("beforeinstallprompt", handleBeforeInstallPrompt);
     };
-  }, []);
+  }, [isStandalone]);
 
   const handleInstallClick = async () => {
     if (!deferredPrompt) return;
@@ -73,12 +95,14 @@ export function PwaRegister() {
   };
 
   const handleDismiss = () => {
-    setDismissed(true);
-    sessionStorage.setItem("ngampus-pwa-dismissed", "true");
+    try {
+      sessionStorage.setItem(PWA_DISMISSED_KEY, "true");
+      window.dispatchEvent(new Event(PWA_DISMISSED_EVENT));
+    } catch {}
   };
 
-  // Don't render anything if standalone or dismissed or not on mobile/installable
-  if (isStandalone || dismissed) return null;
+  // Don't render anything if standalone or dismissed or not installable
+  if (!isMounted || isStandalone || dismissed) return null;
   if (!isInstallable && !isIOS) return null;
 
   return (

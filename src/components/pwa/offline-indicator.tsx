@@ -1,38 +1,54 @@
 "use client";
 
-import React, { useEffect, useState } from "react";
+import React, { useEffect, useRef, useState, useSyncExternalStore } from "react";
 import { WifiOff, Wifi } from "lucide-react";
 
+function subscribeOnlineStatus(callback: () => void) {
+  window.addEventListener("online", callback);
+  window.addEventListener("offline", callback);
+  return () => {
+    window.removeEventListener("online", callback);
+    window.removeEventListener("offline", callback);
+  };
+}
+
 export function OfflineIndicator() {
-  const [isOffline, setIsOffline] = useState(false);
+  const isOnline = useSyncExternalStore(
+    subscribeOnlineStatus,
+    () => navigator.onLine,
+    () => true
+  );
+  const isOffline = !isOnline;
   const [showReconnected, setShowReconnected] = useState(false);
+  const reconnectTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
 
   useEffect(() => {
-    if (typeof window === "undefined") return;
+    const clearReconnectTimer = () => {
+      if (reconnectTimerRef.current) {
+        clearTimeout(reconnectTimerRef.current);
+        reconnectTimerRef.current = null;
+      }
+    };
 
     const handleOffline = () => {
-      setIsOffline(true);
+      clearReconnectTimer();
       setShowReconnected(false);
     };
 
     const handleOnline = () => {
-      setIsOffline(false);
+      clearReconnectTimer();
       setShowReconnected(true);
-      const timer = setTimeout(() => {
+      reconnectTimerRef.current = setTimeout(() => {
         setShowReconnected(false);
+        reconnectTimerRef.current = null;
       }, 3500);
-      return () => clearTimeout(timer);
     };
-
-    // Initial check
-    if (!navigator.onLine) {
-      setIsOffline(true);
-    }
 
     window.addEventListener("offline", handleOffline);
     window.addEventListener("online", handleOnline);
 
     return () => {
+      clearReconnectTimer();
       window.removeEventListener("offline", handleOffline);
       window.removeEventListener("online", handleOnline);
     };
