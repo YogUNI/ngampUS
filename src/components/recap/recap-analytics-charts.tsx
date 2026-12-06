@@ -77,11 +77,24 @@ export function RecapAnalyticsCharts({
   const nonZeroDataset = currentDataset.filter((item) => item.count > 0);
   const maxCount = Math.max(...currentDataset.map((d) => d.count), 1);
 
-  // SVG Donut calculation
+  // SVG Donut calculation (pure, without render-time mutation)
   const radius = 62;
   const strokeWidth = 18;
   const circumference = 2 * Math.PI * radius; // ~389.55
-  let cumulativePercent = 0;
+  const donutSlices = nonZeroDataset.reduce<
+    Array<{ label: string; color: string; strokeDasharray: string; strokeDashoffset: number; nextOffset: number }>
+  >((acc, slice) => {
+    const prevOffset = acc.length > 0 ? acc[acc.length - 1].nextOffset : 0;
+    const percent = totalItems > 0 ? slice.count / totalItems : 0;
+    acc.push({
+      label: slice.label,
+      color: slice.color,
+      strokeDasharray: `${percent * circumference} ${circumference}`,
+      strokeDashoffset: -prevOffset * circumference,
+      nextOffset: prevOffset + percent,
+    });
+    return acc;
+  }, []);
 
   // Insight calculations
   const topCategory = [...categories].sort((a, b) => b.count - a.count)[0];
@@ -271,28 +284,21 @@ export function RecapAnalyticsCharts({
                       />
 
                       {/* Slices */}
-                      {nonZeroDataset.map((slice) => {
-                        const percent = slice.count / totalItems;
-                        const strokeDasharray = `${percent * circumference} ${circumference}`;
-                        const strokeDashoffset = -cumulativePercent * circumference;
-                        cumulativePercent += percent;
-
-                        return (
-                          <circle
-                            key={slice.label}
-                            cx="80"
-                            cy="80"
-                            r={radius}
-                            stroke={slice.color}
-                            strokeWidth={strokeWidth}
-                            strokeDasharray={strokeDasharray}
-                            strokeDashoffset={strokeDashoffset}
-                            strokeLinecap="round"
-                            fill="transparent"
-                            className="transition-all duration-700 ease-out hover:opacity-85"
-                          />
-                        );
-                      })}
+                      {donutSlices.map((slice) => (
+                        <circle
+                          key={slice.label}
+                          cx="80"
+                          cy="80"
+                          r={radius}
+                          stroke={slice.color}
+                          strokeWidth={strokeWidth}
+                          strokeDasharray={slice.strokeDasharray}
+                          strokeDashoffset={slice.strokeDashoffset}
+                          strokeLinecap="round"
+                          fill="transparent"
+                          className="transition-all duration-700 ease-out hover:opacity-85"
+                        />
+                      ))}
                     </svg>
 
                     {/* Center Ring Label */}

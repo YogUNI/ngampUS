@@ -1,6 +1,6 @@
 "use client";
 
-import { useState, useTransition, useEffect } from "react";
+import { useState, useTransition } from "react";
 import Link from "next/link";
 import { 
   ShieldCheck, 
@@ -53,11 +53,6 @@ export function AdminUserTableClient({
   pagination?: PaginationMeta;
 }) {
   const [users, setUsers] = useState<UserProfile[]>(initialUsers);
-
-  // Sync state when server pagination or search filters update initialUsers
-  useEffect(() => {
-    setUsers(initialUsers);
-  }, [initialUsers]);
   const [isPending, startTransition] = useTransition();
   const [actionError, setActionError] = useState<string | null>(null);
   const [actionSuccess, setActionSuccess] = useState<string | null>(null);
@@ -89,8 +84,8 @@ export function AdminUserTableClient({
           prev.map((u) => (u.id === user.id ? { ...u, role: nextRole } : u))
         );
         setActionSuccess(`Role untuk ${user.full_name || user.email} berhasil diubah ke ${nextRole.toUpperCase()}.`);
-      } catch (err: any) {
-        setActionError(err.message || "Gagal mengubah role user.");
+      } catch (err: unknown) {
+        setActionError(err instanceof Error ? err.message : "Gagal mengubah role user.");
       } finally {
         setActiveUserId(null);
         setRoleModal(null);
@@ -121,8 +116,8 @@ export function AdminUserTableClient({
             suspend ? "DITANGGUHKAN" : "DIAKTIFKAN KEMBALI"
           }.`
         );
-      } catch (err: any) {
-        setActionError(err.message || "Gagal mengubah status penangguhan akun.");
+      } catch (err: unknown) {
+        setActionError(err instanceof Error ? err.message : "Gagal mengubah status penangguhan akun.");
       } finally {
         setActiveUserId(null);
         setSuspendModal(null);

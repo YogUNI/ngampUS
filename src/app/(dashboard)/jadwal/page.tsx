@@ -3,6 +3,7 @@ import { BookOpen, CalendarDays, Plus, Sparkles } from "lucide-react";
 import { createClient } from "@/lib/supabase/server";
 import { ScheduleClientView } from "@/components/schedule/schedule-client-view";
 import { CourseData } from "@/components/schedule/course-form-modal";
+import { CourseModuleData } from "@/components/modules/module-form-modal";
 
 type Search = { semester_id?: string };
 
@@ -23,7 +24,7 @@ export default async function SchedulePage({ searchParams }: { searchParams: Pro
   const currentSemester = semesters?.find((s) => s.id === targetSemesterId);
 
   let courses: (CourseData & { id: string })[] = [];
-  let modules: any[] = [];
+  let modules: (CourseModuleData & { id: string })[] = [];
   if (targetSemesterId) {
     const { data } = await supabase
       .from("courses")

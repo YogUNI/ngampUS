@@ -168,9 +168,10 @@ Balas HANYA dalam format JSON valid tanpa format markdown codeblock apapun (tida
   let rawResponse = "";
   try {
     rawResponse = await callGemini(requestParts, systemInstruction);
-  } catch (err: any) {
+  } catch (err: unknown) {
     if (docPart) {
-      console.warn("Generating summary with docPart failed, retrying without docPart:", err.message);
+      const msg = err instanceof Error ? err.message : String(err);
+      console.warn("Generating summary with docPart failed, retrying without docPart:", msg);
       rawResponse = await callGemini([{ text: promptText }], systemInstruction);
     } else {
       throw err;
@@ -272,9 +273,10 @@ Wajib balas HANYA dengan JSON valid (tanpa pembungkus markdown codeblock). Forma
   let rawResponse = "";
   try {
     rawResponse = await callGemini(requestParts, systemInstruction);
-  } catch (err: any) {
+  } catch (err: unknown) {
     if (docPart) {
-      console.warn("Generating quiz with docPart failed, retrying without docPart:", err.message);
+      const msg = err instanceof Error ? err.message : String(err);
+      console.warn("Generating quiz with docPart failed, retrying without docPart:", msg);
       rawResponse = await callGemini([{ text: promptText }], systemInstruction);
     } else {
       throw err;
@@ -430,9 +432,10 @@ PEDOMAN UTAMA RESPON AI (SANGAT KRUSIAL):
   let botReply = "";
   try {
     botReply = await callGeminiChat(formattedHistory, systemPrompt);
-  } catch (err: any) {
+  } catch (err: unknown) {
     if (docPart) {
-      console.warn("Chat call with docPart failed, retrying with text-only prompt:", err.message);
+      const msg = err instanceof Error ? err.message : String(err);
+      console.warn("Chat call with docPart failed, retrying with text-only prompt:", msg);
       const textOnlyHistory = formattedHistory.map((m) => ({
         role: m.role,
         parts: m.parts.filter((p) => "text" in p),

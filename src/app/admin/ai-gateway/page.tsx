@@ -33,6 +33,19 @@ type ModelSpec = {
   thinkingSupported?: boolean;
 };
 
+type RawGeminiModel = {
+  name: string;
+  displayName?: string;
+  version?: string;
+  inputTokenLimit?: number;
+  outputTokenLimit?: number;
+  description?: string;
+  temperature?: number;
+  topP?: number;
+  topK?: number;
+  thinking?: boolean;
+};
+
 async function getLiveGeminiModels(): Promise<ModelSpec[]> {
   const apiKey = process.env.GEMINI_API_KEY;
   if (!apiKey) return [];
@@ -43,8 +56,8 @@ async function getLiveGeminiModels(): Promise<ModelSpec[]> {
     });
 
     if (!res.ok) return [];
-    const data = await res.json();
-    const models: any[] = data.models || [];
+    const data = (await res.json()) as { models?: RawGeminiModel[] };
+    const models = data.models || [];
 
     return models
       .filter((m) => m.name.includes("gemini"))

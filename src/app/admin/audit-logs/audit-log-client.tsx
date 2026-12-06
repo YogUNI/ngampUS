@@ -18,7 +18,7 @@ import {
   XCircle,
   Hash,
   Shield,
-  RotateCcw
+  type LucideIcon,
 } from "lucide-react";
 import { createClient } from "@/lib/supabase/client";
 
@@ -28,7 +28,7 @@ export interface AuditLogItem {
   actor_email: string;
   action_type: string;
   description: string;
-  details?: Record<string, any> | null;
+  details?: Record<string, unknown> | null;
   ip_address?: string | null;
   created_at: string;
 }
@@ -38,7 +38,7 @@ interface AuditLogClientProps {
   dbError?: boolean;
 }
 
-const ACTION_META: Record<string, { label: string; icon: any; bg: string; text: string; border: string }> = {
+const ACTION_META: Record<string, { label: string; icon: LucideIcon; bg: string; text: string; border: string }> = {
   TOGGLE_SYSTEM_SETTING: { 
     label: "Saklar Sistem",
     icon: SlidersHorizontal, 
@@ -81,17 +81,17 @@ export function AuditLogClient({ initialLogs, dbError }: AuditLogClientProps) {
   const [searchQuery, setSearchQuery] = useState("");
   const [selectedType, setSelectedType] = useState<string>("ALL");
   const [isLiveActive, setIsLiveActive] = useState(true);
-  const [connectionStatus, setConnectionStatus] = useState<"connected" | "connecting" | "paused">("connected");
+  const [socketState, setSocketState] = useState<"connected" | "connecting" | "paused">("connecting");
   const [recentNewIds, setRecentNewIds] = useState<Set<string>>(new Set());
+
+  const connectionStatus = isLiveActive ? socketState : "paused";
 
   // Setup Supabase Realtime listener
   useEffect(() => {
     if (!isLiveActive) {
-      setConnectionStatus("paused");
       return;
     }
 
-    setConnectionStatus("connecting");
     const supabase = createClient();
 
     const channel = supabase
@@ -131,9 +131,9 @@ export function AuditLogClient({ initialLogs, dbError }: AuditLogClientProps) {
       )
       .subscribe((status) => {
         if (status === "SUBSCRIBED") {
-          setConnectionStatus("connected");
+          setSocketState("connected");
         } else if (status === "CLOSED" || status === "CHANNEL_ERROR") {
-          setConnectionStatus("paused");
+          setSocketState("paused");
         }
       });
 
@@ -208,7 +208,7 @@ export function AuditLogClient({ initialLogs, dbError }: AuditLogClientProps) {
   };
 
   // Helper to format payload nicely
-  const renderPayloadDetails = (details?: Record<string, any> | null) => {
+  const renderPayloadDetails = (details?: Record<string, unknown> | null) => {
     if (!details || Object.keys(details).length === 0) return null;
 
     // Check if it's a toggle switch
@@ -218,7 +218,7 @@ export function AuditLogClient({ initialLogs, dbError }: AuditLogClientProps) {
         <div className="flex items-center gap-2 pt-1 flex-wrap">
           <span className="font-mono text-[10px] text-slate-500">Kunci:</span>
           <code className="text-[10px] font-mono bg-slate-950 text-slate-300 px-2 py-0.5 rounded border border-slate-800">
-            {details.setting_key}
+            {String(details.setting_key)}
           </code>
           <ArrowRight size={11} className="text-slate-600" />
           <span
@@ -242,11 +242,11 @@ export function AuditLogClient({ initialLogs, dbError }: AuditLogClientProps) {
           <span className="font-mono text-[10px] text-slate-500">Role:</span>
           <span className="inline-flex items-center gap-1 rounded-md bg-purple-500/10 text-purple-300 border border-purple-500/20 px-2 py-0.5 text-[10px] font-mono font-medium uppercase">
             <Shield size={10} />
-            <span>{details.new_role}</span>
+            <span>{String(details.new_role)}</span>
           </span>
-          {details.target_email && (
+          {Boolean(details.target_email) && (
             <span className="text-[11px] text-slate-400 font-mono">
-              target: <strong className="text-slate-200">{details.target_email}</strong>
+              target: <strong className="text-slate-200">{String(details.target_email)}</strong>
             </span>
           )}
         </div>

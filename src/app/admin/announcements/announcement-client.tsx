@@ -1,6 +1,6 @@
 "use client";
 
-import { useState, useTransition, useEffect } from "react";
+import { useState, useTransition } from "react";
 import { useRouter } from "next/navigation";
 import { 
   Megaphone, 
@@ -52,10 +52,6 @@ export function AnnouncementClientManager({
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
   const [successMessage, setSuccessMessage] = useState<string | null>(null);
 
-  useEffect(() => {
-    setAnnouncements(initialAnnouncements);
-  }, [initialAnnouncements]);
-
   const handleToggle = (id: string, currentStatus: boolean) => {
     setErrorMessage(null);
     setSuccessMessage(null);
@@ -66,8 +62,8 @@ export function AnnouncementClientManager({
           prev.map((a) => (a.id === id ? { ...a, is_active: !currentStatus } : a))
         );
         setSuccessMessage("Status publikasi siaran berhasil diperbarui.");
-      } catch (err: any) {
-        setErrorMessage(err.message || "Gagal mengubah status pengumuman.");
+      } catch (err: unknown) {
+        setErrorMessage(err instanceof Error ? err.message : "Gagal mengubah status pengumuman.");
       }
     });
   };
@@ -80,8 +76,8 @@ export function AnnouncementClientManager({
         await deleteBroadcastAnnouncement(id);
         setAnnouncements((prev) => prev.filter((a) => a.id !== id));
         setSuccessMessage("Pengumuman berhasil dihapus.");
-      } catch (err: any) {
-        setErrorMessage(err.message || "Gagal menghapus pengumuman.");
+      } catch (err: unknown) {
+        setErrorMessage(err instanceof Error ? err.message : "Gagal menghapus pengumuman.");
       } finally {
         setDeleteTarget(null);
       }
@@ -101,8 +97,8 @@ export function AnnouncementClientManager({
         setTargetUniversity("");
         setSuccessMessage("Pengumuman berhasil disiarkan ke seluruh platform!");
         router.refresh();
-      } catch (err: any) {
-        setErrorMessage(err.message || "Gagal membuat siaran pengumuman.");
+      } catch (err: unknown) {
+        setErrorMessage(err instanceof Error ? err.message : "Gagal membuat siaran pengumuman.");
       }
     });
   };

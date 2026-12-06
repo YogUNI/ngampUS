@@ -65,7 +65,7 @@ export async function createBroadcastAnnouncement(formData: FormData) {
     is_active: formData.get("is_active") === "true" || formData.get("is_active") === "on",
   });
 
-  const payload: Record<string, any> = {
+  const payload: Record<string, unknown> = {
     judul: validated.judul,
     pesan: validated.pesan,
     tipe: validated.tipe,
@@ -148,8 +148,9 @@ export async function updateSystemSetting(key: string, value: boolean): Promise<
     revalidatePath("/register");
 
     return { success: true };
-  } catch (err: any) {
-    return { success: false, error: err.message || `Terjadi kesalahan saat memperbarui ${key}.` };
+  } catch (err: unknown) {
+    const msg = err instanceof Error ? err.message : `Terjadi kesalahan saat memperbarui ${key}.`;
+    return { success: false, error: msg };
   }
 }
 

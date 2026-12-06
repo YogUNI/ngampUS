@@ -3,7 +3,6 @@
 import React, { useEffect } from 'react';
 import { usePathname } from 'next/navigation';
 import './splash.css';
-// @ts-ignore
 import { initSplash } from './splashEngine';
 
 const MARKUP = `<div id="loader" role="status" aria-live="polite" hidden>

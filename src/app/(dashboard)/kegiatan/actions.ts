@@ -95,7 +95,7 @@ function parseActivity(formData: FormData) {
 }
 
 async function resolveOrganizationId(item: z.infer<typeof schema>, supabase: Awaited<ReturnType<typeof createClient>>) {
-  let organizationId = item.organization_id || null;
+  const organizationId = item.organization_id || null;
   // If user selected "Tanpa organisasi", force program_id to null so it doesn't cause foreign-key or cross-org errors
   if (!organizationId) {
     item.program_id = null;

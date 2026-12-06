@@ -31,9 +31,9 @@ export function QuickCompleteButton({
         formData.append("id", activityId);
         await completeActivity(formData);
         showToast(`Tugas "${activityTitle}" berhasil diselesaikan! 🎉`, "success");
-      } catch (err: any) {
+      } catch (err: unknown) {
         setIsDone(false);
-        showToast(err.message || "Gagal menyelesaikan tugas.", "error");
+        showToast(err instanceof Error ? err.message : "Gagal menyelesaikan tugas.", "error");
       }
     });
   };

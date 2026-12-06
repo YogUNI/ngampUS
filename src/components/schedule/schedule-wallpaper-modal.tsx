@@ -1,6 +1,6 @@
 "use client";
 
-import { useRef, useState, useEffect } from "react";
+import { useRef, useState, useEffect, useCallback } from "react";
 import { Download, Smartphone, X, Sparkles, Check, Loader2 } from "lucide-react";
 import { CourseData } from "./course-form-modal";
 
@@ -22,21 +22,9 @@ export function ScheduleWallpaperModal({
   onClose: () => void;
 }) {
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
-  const [isGenerating, setIsGenerating] = useState(true);
   const [downloadUrl, setDownloadUrl] = useState<string | null>(null);
 
-  useEffect(() => {
-    if (!isOpen) return;
-
-    setIsGenerating(true);
-    const timer = setTimeout(() => {
-      renderWallpaperCanvas();
-    }, 150);
-
-    return () => clearTimeout(timer);
-  }, [isOpen, courses, semesterName, studentName, universityName]);
-
-  const renderWallpaperCanvas = () => {
+  const renderWallpaperCanvas = useCallback(() => {
     const canvas = canvasRef.current;
     if (!canvas) return;
 
@@ -203,8 +191,19 @@ export function ScheduleWallpaperModal({
     // Save download URL
     const url = canvas.toDataURL("image/png");
     setDownloadUrl(url);
-    setIsGenerating(false);
-  };
+  }, [courses, semesterName, studentName, universityName]);
+
+  useEffect(() => {
+    if (!isOpen) return;
+
+    const timer = setTimeout(() => {
+      renderWallpaperCanvas();
+    }, 150);
+
+    return () => clearTimeout(timer);
+  }, [isOpen, renderWallpaperCanvas]);
+
+  const isGenerating = isOpen && !downloadUrl;
 
   const handleDownload = () => {
     if (!downloadUrl) return;

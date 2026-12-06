@@ -11,5 +11,8 @@ export default async function AdminAnnouncementsPage() {
     .select("*")
     .order("created_at", { ascending: false });
 
-  return <AnnouncementClientManager initialAnnouncements={announcements || []} />;
+  const items = announcements || [];
+  const stateKey = items.map((a) => `${a.id}:${a.is_active}`).join("|");
+
+  return <AnnouncementClientManager key={stateKey} initialAnnouncements={items} />;
 }

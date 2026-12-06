@@ -44,7 +44,8 @@ export function ModuleChatModal({
   const [inputMessage, setInputMessage] = useState("");
   const [loading, setLoading] = useState(false);
   const [clearing, setClearing] = useState(false);
-  const [fetchingHistory, setFetchingHistory] = useState(true);
+  const [confirmClearOpen, setConfirmClearOpen] = useState(false);
+  const [fetchingHistory, setFetchingHistory] = useState(false);
   const [userProfile, setUserProfile] = useState<{ avatar_url?: string | null; full_name?: string | null } | null>(null);
   const messagesEndRef = useRef<HTMLDivElement | null>(null);
   const { showToast } = useToast();
@@ -72,11 +73,15 @@ export function ModuleChatModal({
         }
       });
 
-      setFetchingHistory(true);
       getModuleChatHistory(moduleId)
         .then((hist) => {
           if (hist && hist.length > 0) {
-            setMessages(hist.map((h: any) => ({ role: h.role, content: h.content })));
+            setMessages(
+              hist.map((h: { role: string; content: string }) => ({
+                role: h.role === "assistant" ? ("assistant" as const) : ("user" as const),
+                content: h.content,
+              }))
+            );
           } else {
             setMessages([initialGreeting]);
           }
@@ -92,12 +97,12 @@ export function ModuleChatModal({
 
   const handleClearHistory = async () => {
     if (clearing || loading) return;
-    if (!confirm("Hapus seluruh percakapan obrolan AI untuk modul ini?")) return;
 
     setClearing(true);
     try {
       await clearModuleChatHistory(moduleId);
       setMessages([initialGreeting]);
+      setConfirmClearOpen(false);
       showToast("Percakapan berhasil direset.", "success");
     } catch {
       showToast("Gagal mereset percakapan.", "error");
@@ -119,7 +124,7 @@ export function ModuleChatModal({
       const reply = await sendModuleChatMessage(moduleId, userText);
       setMessages((prev) => [...prev, { role: "assistant", content: reply }]);
     } catch (err: unknown) {
-      const msg = typeof err === "object" && err && "message" in err ? String((err as any).message) : "Gagal menghubungi AI Tutor.";
+      const msg = err instanceof Error ? err.message : "Gagal menghubungi AI Tutor.";
       
       // If error is about killswitch or temporary pause
       if (msg.includes("diistirahatkan sejenak") || msg.includes("optimalisasi kuota")) {
@@ -196,7 +201,7 @@ export function ModuleChatModal({
           <div className="flex items-center gap-1 shrink-0 ml-2">
             <button
               type="button"
-              onClick={handleClearHistory}
+              onClick={() => setConfirmClearOpen((prev) => !prev)}
               disabled={clearing || loading}
               title="Reset / Bersihkan percakapan"
               className="rounded-xl p-2 text-[#7d9284] hover:bg-[#fff0ec] hover:text-[#c53e1c] transition disabled:opacity-50 active:scale-95"
@@ -213,6 +218,32 @@ export function ModuleChatModal({
             </button>
           </div>
         </div>
+
+        {confirmClearOpen && (
+          <div className="flex items-center justify-between gap-3 border-b border-rose-200/70 dark:border-rose-900/50 bg-rose-50 dark:bg-rose-950/40 px-4 py-2.5 text-xs shrink-0">
+            <span className="font-semibold text-rose-800 dark:text-rose-200">
+              Hapus seluruh riwayat obrolan AI modul ini?
+            </span>
+            <div className="flex items-center gap-2 shrink-0">
+              <button
+                type="button"
+                disabled={clearing}
+                onClick={() => setConfirmClearOpen(false)}
+                className="rounded-lg px-2.5 py-1 font-bold text-slate-600 dark:text-slate-300 hover:bg-white/60 dark:hover:bg-white/10 transition"
+              >
+                Batal
+              </button>
+              <button
+                type="button"
+                disabled={clearing}
+                onClick={handleClearHistory}
+                className="rounded-lg bg-rose-600 px-3 py-1 font-bold text-white hover:bg-rose-700 transition disabled:opacity-50"
+              >
+                {clearing ? "Menghapus..." : "Ya, Reset"}
+              </button>
+            </div>
+          </div>
+        )}
 
         {/* Message Chat Body with Real User Avatar */}
         <div className="flex-1 overflow-y-auto p-4 sm:p-5 space-y-4 bg-[#fafbfa]">

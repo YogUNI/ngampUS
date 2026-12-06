@@ -1,6 +1,6 @@
 "use client";
 
-import { useState, useEffect } from "react";
+import { useState } from "react";
 import { createPortal } from "react-dom";
 import { AlertTriangle, Loader2, Trash2, X } from "lucide-react";
 import { useToast } from "@/components/ui/toast-provider";
@@ -21,11 +21,6 @@ export function ConfirmDeleteForm({
   const { showToast } = useToast();
   const [confirmOpen, setConfirmOpen] = useState(false);
   const [loading, setLoading] = useState(false);
-  const [mounted, setMounted] = useState(false);
-
-  useEffect(() => {
-    setMounted(true);
-  }, []);
 
   async function executeDelete() {
     setLoading(true);
@@ -59,7 +54,7 @@ export function ConfirmDeleteForm({
         <Trash2 size={16} />
       </button>
 
-      {mounted &&
+      {typeof document !== "undefined" &&
         confirmOpen &&
         createPortal(
           <div className="fixed inset-0 z-[120] flex items-center justify-center p-4 animate-in fade-in duration-150">

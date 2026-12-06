@@ -62,10 +62,10 @@ export function SystemControlsClient({ initialFlags }: SystemControlsClientProps
           type: "success",
           message: `Berhasil mengubah ${label} menjadi: ${nextValue ? "AKTIF" : "NONAKTIF"}.`,
         });
-      } catch (err: any) {
+      } catch (err: unknown) {
         setFeedback({
           type: "error",
-          message: err.message || `Gagal mengubah status ${label}.`,
+          message: err instanceof Error ? err.message : `Gagal mengubah status ${label}.`,
         });
       } finally {
         setActiveKey(null);
