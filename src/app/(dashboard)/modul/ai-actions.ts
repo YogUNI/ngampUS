@@ -24,8 +24,21 @@ async function getSignedInUser() {
  * Supported Gemini native types: application/pdf, image/png, image/jpeg, image/webp, text/plain.
  * For unsupported or failed downloads, returns null safely so AI falls back to course metadata.
  */
+function isTrustedModuleStorageUrl(fileUrl: string): boolean {
+  try {
+    const parsed = new URL(fileUrl);
+    if (parsed.protocol !== "https:") return false;
+    const supabaseUrl = process.env.NEXT_PUBLIC_SUPABASE_URL;
+    if (!supabaseUrl) return false;
+    const expectedHost = new URL(supabaseUrl).hostname;
+    return parsed.hostname === expectedHost && parsed.pathname.includes("/storage/v1/object/");
+  } catch {
+    return false;
+  }
+}
+
 async function loadModuleDocumentPart(fileUrl?: string | null, fileName?: string | null): Promise<GeminiPart | null> {
-  if (!fileUrl) return null;
+  if (!fileUrl || !isTrustedModuleStorageUrl(fileUrl)) return null;
 
   try {
     const res = await fetch(fileUrl);

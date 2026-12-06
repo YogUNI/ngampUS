@@ -31,6 +31,7 @@ import { ConfirmDeleteForm } from "@/components/ui/confirm-delete-form";
 import { CourseModuleData } from "@/components/modules/module-form-modal";
 import { ScheduleWallpaperModal } from "./schedule-wallpaper-modal";
 import { Smartphone } from "lucide-react";
+import { useToast } from "@/components/ui/toast-provider";
 
 const DAYS = [
   { value: 1, name: "Senin", short: "Sen" },
@@ -62,6 +63,7 @@ export function ScheduleClientView({
   const [editingCourse, setEditingCourse] = useState<CourseData | null>(null);
   const [expandedModules, setExpandedModules] = useState<Record<string, boolean>>({});
   const [showWallpaperModal, setShowWallpaperModal] = useState(false);
+  const { showToast } = useToast();
 
   // Compute Today in WIB (UTC+7)
   const todayDayNumber = useMemo(() => {
@@ -111,7 +113,10 @@ export function ScheduleClientView({
       semesterName || "Semester"
     );
     if (!icsContent) {
-      alert("Rentang tanggal semester belum ditentukan atau tidak ada jadwal mata kuliah.");
+      showToast(
+        "Rentang tanggal semester belum ditentukan atau tidak ada jadwal mata kuliah.",
+        "error"
+      );
       return;
     }
     const blob = new Blob([icsContent], { type: "text/calendar;charset=utf-8" });

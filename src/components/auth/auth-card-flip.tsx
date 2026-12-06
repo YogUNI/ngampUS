@@ -116,14 +116,7 @@ export function AuthCardFlip({ initialMode = "login" }: { initialMode?: "login" 
         return;
       }
 
-      // Also ensure client-side session sync for Supabase browser SDK
-      const supabase = createClient();
-      await supabase.auth.signInWithPassword({
-        email: values.email,
-        password: values.password,
-      }).catch(() => {});
-
-      // Determine destination
+      // Determine destination (server already set session cookies via /api/auth/login)
       const redirectParam = searchParams.get("redirect");
       let targetPath = json?.targetPath || "/dashboard";
 
@@ -170,7 +163,10 @@ export function AuthCardFlip({ initialMode = "login" }: { initialMode?: "login" 
           university: values.university,
           major: values.major,
         },
-        emailRedirectTo: typeof window !== "undefined" ? `${window.location.origin}/dashboard` : undefined,
+        emailRedirectTo:
+          typeof window !== "undefined"
+            ? `${window.location.origin}/auth/callback?next=/dashboard`
+            : undefined,
       },
     });
 

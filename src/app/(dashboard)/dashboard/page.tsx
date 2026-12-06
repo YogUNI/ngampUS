@@ -1,12 +1,18 @@
 import Link from "next/link";
 import Image from "next/image";
 import {
-  addDays,
   differenceInCalendarDays,
   format,
   parseISO,
 } from "date-fns";
 import { id } from "date-fns/locale";
+import {
+  getWibDateOffsetStr,
+  getWibHour,
+  getWibTodayDayNumber,
+  getWibTodayStr,
+  wibCalendarDayDiff,
+} from "@/lib/date-wib";
 import {
   ArrowUpRight,
   Sparkles,
@@ -35,7 +41,7 @@ import { DismissableAnnouncements, BroadcastItem } from "@/components/dashboard/
 import { QuickCompleteButton } from "@/components/dashboard/quick-complete-button";
 
 function deadlineLabel(deadline: string) {
-  const days = differenceInCalendarDays(parseISO(deadline), new Date());
+  const days = wibCalendarDayDiff(deadline);
   if (days < 0) return `${Math.abs(days)} hari lewat`;
   if (days === 0) return "Hari Ini";
   if (days === 1) return "Besok";
@@ -51,26 +57,35 @@ function greetingByHour(hour: number) {
 
 export default async function DashboardPage() {
   const supabase = await createClient();
-  const today = format(new Date(), "yyyy-MM-dd");
-  const threeDaysFromNow = format(addDays(new Date(), 3), "yyyy-MM-dd");
-  const jakartaHour = new Date().getUTCHours() + 7; // WIB offset
+  const today = getWibTodayStr();
+  const threeDaysFromNow = getWibDateOffsetStr(3);
+  const jakartaHour = getWibHour();
 
-  // Fetch user, profile, active semester, counts, and active announcements in parallel
+  // Fetch user, profile, active semester, counts, organizations, positions, and active announcements in parallel
   const [
     { data: { user } },
     { data: profile },
     { data: activeSemester },
     { data: allSemesters },
     { data: organizations },
+    { data: orgPositions },
     { data: broadcastAnnouncements },
   ] = await Promise.all([
     supabase.auth.getUser(),
     supabase.from("profiles").select("full_name,avatar_url,university").single(),
     supabase.from("semesters").select("id,nama_semester,tanggal_mulai,tanggal_selesai").eq("is_active", true).maybeSingle(),
     supabase.from("semesters").select("id").order("created_at", { ascending: false }),
-    supabase.from("organizations").select("id,nama_organisasi,tipe,jabatan").order("created_at", { ascending: false }).limit(2),
+    supabase.from("organizations").select("id,nama_organisasi,tipe").order("created_at", { ascending: false }).limit(2),
+    supabase.from("organization_positions").select("organization_id,jabatan").order("created_at", { ascending: true }),
     supabase.from("broadcast_announcements").select("*").eq("is_active", true).order("created_at", { ascending: false }).limit(3),
   ]);
+
+  const positionByOrg = new Map<string, string>();
+  for (const pos of orgPositions ?? []) {
+    if (!positionByOrg.has(pos.organization_id) && pos.jabatan) {
+      positionByOrg.set(pos.organization_id, pos.jabatan);
+    }
+  }
 
   if (user) {
     syncActivityProgressStatuses(supabase, user.id).catch((err) =>
@@ -116,11 +131,8 @@ export default async function DashboardPage() {
     overdueCountQuery = overdueCountQuery.eq("semester_id", semesterId);
   }
 
-  // Day of week calculation (UTC+7)
-  const nowUtc = new Date();
-  const jktTime = new Date(nowUtc.getTime() + 7 * 60 * 60 * 1000);
-  const jsDay = jktTime.getUTCDay();
-  const todayDayNumber = jsDay === 0 ? 7 : jsDay;
+  // Day of week calculation (WIB / UTC+7)
+  const todayDayNumber = getWibTodayDayNumber();
 
   let todayCoursesQuery = supabase
     .from("courses")
@@ -149,17 +161,17 @@ export default async function DashboardPage() {
   const totalItems = (activeCount ?? 0) + (completeCount ?? 0);
   const completionRate = totalItems > 0 ? Math.round(((completeCount ?? 0) / totalItems) * 100) : 0;
 
-  // Semester progress calculation
+  // Semester progress calculation (WIB calendar dates)
   let semesterProgress = 0;
   if (activeSemester?.tanggal_mulai && activeSemester?.tanggal_selesai) {
-    const start = differenceInCalendarDays(parseISO(activeSemester.tanggal_mulai), new Date());
+    const elapsed = differenceInCalendarDays(parseISO(today), parseISO(activeSemester.tanggal_mulai));
     const total = differenceInCalendarDays(parseISO(activeSemester.tanggal_selesai), parseISO(activeSemester.tanggal_mulai));
     if (total > 0) {
-      semesterProgress = Math.min(100, Math.max(0, Math.round(((total + start) / total) * 100)));
+      semesterProgress = Math.min(100, Math.max(0, Math.round((elapsed / total) * 100)));
     }
   }
 
-  const dateHeading = format(new Date(), "EEEE, d MMMM yyyy", { locale: id });
+  const dateHeading = format(parseISO(today), "EEEE, d MMMM yyyy", { locale: id });
 
   return (
     <div className="mx-auto w-full max-w-6xl px-4 py-6 sm:px-8 lg:px-10">
@@ -508,7 +520,7 @@ export default async function DashboardPage() {
             <div className="space-y-2.5">
               {upcomingItems.length > 0 ? (
                 upcomingItems.map((item) => {
-                  const days = differenceInCalendarDays(parseISO(item.deadline!), new Date());
+                  const days = wibCalendarDayDiff(item.deadline!);
                   const isOverdue = days < 0;
                   const isUrgent = days <= 1;
 
@@ -635,7 +647,7 @@ export default async function DashboardPage() {
                         {org.nama_organisasi}
                       </h3>
                       <p className="text-[11px] text-slate-500 dark:text-slate-400 truncate mt-0.5">
-                        {org.jabatan || org.tipe || "Anggota"}
+                        {positionByOrg.get(org.id) || org.tipe || "Anggota"}
                       </p>
                     </div>
                     <ArrowUpRight size={14} className="text-slate-400 shrink-0" />

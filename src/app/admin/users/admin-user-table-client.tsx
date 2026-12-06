@@ -1,6 +1,6 @@
 "use client";
 
-import { useState, useTransition } from "react";
+import { useState, useTransition, useEffect } from "react";
 import Link from "next/link";
 import { 
   ShieldCheck, 
@@ -53,6 +53,11 @@ export function AdminUserTableClient({
   pagination?: PaginationMeta;
 }) {
   const [users, setUsers] = useState<UserProfile[]>(initialUsers);
+
+  // Sync state when server pagination or search filters update initialUsers
+  useEffect(() => {
+    setUsers(initialUsers);
+  }, [initialUsers]);
   const [isPending, startTransition] = useTransition();
   const [actionError, setActionError] = useState<string | null>(null);
   const [actionSuccess, setActionSuccess] = useState<string | null>(null);

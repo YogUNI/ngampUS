@@ -4,6 +4,19 @@ import { revalidatePath } from "next/cache";
 import { z } from "zod";
 import { createClient } from "@/lib/supabase/server";
 
+function isAllowedStorageFileUrl(rawUrl: string): boolean {
+  try {
+    const parsed = new URL(rawUrl);
+    if (parsed.protocol !== "https:") return false;
+    const supabaseUrl = process.env.NEXT_PUBLIC_SUPABASE_URL;
+    if (!supabaseUrl) return false;
+    const expectedHost = new URL(supabaseUrl).hostname;
+    return parsed.hostname === expectedHost && parsed.pathname.includes("/storage/v1/object/");
+  } catch {
+    return false;
+  }
+}
+
 const moduleSchema = z.object({
   course_id: z.string().uuid("Pilih mata kuliah yang valid."),
   pertemuan: z.coerce.number().int().min(1, "Pertemuan minimal 1.").max(32, "Maksimal pertemuan 32."),
@@ -35,7 +48,15 @@ const moduleSchema = z.object({
     .nullable()
     .optional(),
   catatan: z.string().trim().max(2000).or(z.literal("")).nullable().optional(),
-  file_url: z.string().trim().or(z.literal("")).nullable().optional(),
+  file_url: z
+    .string()
+    .trim()
+    .refine((val) => val === "" || isAllowedStorageFileUrl(val), {
+      message: "URL dokumen modul tidak diizinkan.",
+    })
+    .or(z.literal(""))
+    .nullable()
+    .optional(),
   file_name: z.string().trim().max(255).or(z.literal("")).nullable().optional(),
   file_size: z.coerce.number().int().nonnegative().nullable().optional(),
   file_type: z.string().trim().max(100).or(z.literal("")).nullable().optional(),

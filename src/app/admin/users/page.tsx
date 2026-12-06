@@ -139,7 +139,8 @@ export default async function AdminUsersPage({
       </form>
 
       {/* ── Users Table with Role Management & Pagination ── */}
-      <AdminUserTableClient 
+      <AdminUserTableClient
+        key={`${pageNumber}-${q || ""}-${campus || ""}`}
         initialUsers={users || []} 
         pagination={{
           currentPage: pageNumber,

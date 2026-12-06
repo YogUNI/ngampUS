@@ -86,7 +86,6 @@ export async function POST(request: NextRequest) {
           cookiesToSet.forEach(({ name, value, options }) =>
             response.cookies.set(name, value, {
               ...options,
-              httpOnly: true,
               sameSite: "lax",
               secure: process.env.NODE_ENV === "production",
               path: "/",
@@ -104,15 +103,16 @@ export async function POST(request: NextRequest) {
   });
 
   if (error || !data.user || !data.session) {
-    return NextResponse.json(
-      {
-        error:
-          error?.message === "Email not confirmed"
-            ? "Email belum dikonfirmasi. Silakan periksa inbox/spam email Anda untuk memverifikasi akun."
-            : error?.message || "Email atau kata sandi salah. Silakan coba lagi.",
-      },
-      { status: 401 }
-    );
+    const rawMsg = error?.message?.toLowerCase() || "";
+    let userFriendlyError = "Email atau kata sandi salah. Silakan coba lagi.";
+    if (rawMsg.includes("email not confirmed")) {
+      userFriendlyError =
+        "Email belum dikonfirmasi. Silakan periksa kotak masuk atau folder spam email kamu untuk memverifikasi akun.";
+    } else if (rawMsg.includes("rate limit") || rawMsg.includes("too many")) {
+      userFriendlyError = "Terlalu banyak percobaan masuk. Mohon tunggu sebentar sebelum mencoba lagi.";
+    }
+
+    return NextResponse.json({ error: userFriendlyError }, { status: 401 });
   }
 
   // 7. Check Profile Role for target route
@@ -147,7 +147,6 @@ export async function POST(request: NextRequest) {
   // Copy updated cookies to finalResponse
   response.cookies.getAll().forEach((c) => {
     finalResponse.cookies.set(c.name, c.value, {
-      httpOnly: true,
       sameSite: "lax",
       secure: process.env.NODE_ENV === "production",
       path: "/",

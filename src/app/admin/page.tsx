@@ -23,6 +23,7 @@ import {
 import { createClient } from "@/lib/supabase/server";
 import { getWebAnalyticsData } from "@/lib/web-telemetry";
 import { VisualAnalyticsCharts } from "./visual-analytics-charts";
+import { GEMINI_MODEL_SPECS } from "@/lib/gemini";
 
 export const dynamic = "force-dynamic";
 
@@ -62,7 +63,7 @@ export default async function AdminOverviewPage() {
   ] = await Promise.all([
     supabase.from("profiles").select("created_at, university"),
     supabase.from("activities").select("*", { count: "exact", head: true }).eq("status", "selesai"),
-    supabase.from("activities").select("*", { count: "exact", head: true }).eq("status", "berlangsung"),
+    supabase.from("activities").select("*", { count: "exact", head: true }).eq("status", "on_progress"),
     supabase.from("activities").select("*", { count: "exact", head: true }).eq("status", "belum_mulai"),
     getWebAnalyticsData(1),
   ]);
@@ -349,9 +350,10 @@ export default async function AdminOverviewPage() {
         <div className="mt-4 grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3 sm:gap-4">
           <div className="rounded-xl border border-slate-800/80 bg-slate-950/60 p-4">
             <span className="text-[11px] font-medium text-slate-400 block">Model Utama</span>
-            <p className="text-base font-bold text-white mt-1">Gemini 2.5 Flash</p>
+            <p className="text-base font-bold text-white mt-1">{GEMINI_MODEL_SPECS[0].displayName}</p>
             <p className="text-xs text-slate-500 mt-1 leading-relaxed">
-              Google DeepMind Multimodal Engine dengan auto-failover ke Flash 3.5 & Lite.
+              Google DeepMind Multimodal Engine dengan auto-failover ke{" "}
+              {GEMINI_MODEL_SPECS.slice(1).map((m) => m.name).join(", ")}.
             </p>
           </div>
 

@@ -13,6 +13,7 @@ export interface AiDailyTelemetry {
 
 // 1.500 requests per day on Gemini Free Tier
 export const DAILY_REQUEST_LIMIT = 1500;
+const DEFAULT_PRIMARY_MODEL = "gemini-3.6-flash";
 
 export async function recordAiUsage(
   model: string,
@@ -25,6 +26,20 @@ export async function recordAiUsage(
     const today = new Date().toISOString().slice(0, 10); // YYYY-MM-DD
     const total = (promptTokens || 0) + (candidatesTokens || 0);
 
+    // 1. Prefer atomic security-definer RPC so students can record telemetry safely
+    const { error: rpcError } = await supabase.rpc("record_ai_usage_telemetry", {
+      p_date: today,
+      p_model: model,
+      p_prompt_tokens: promptTokens || 0,
+      p_candidates_tokens: candidatesTokens || 0,
+      p_is_429: is429,
+    });
+
+    if (!rpcError) {
+      return;
+    }
+
+    // 2. Fallback direct upsert if RPC migration is not applied yet
     const { data: existing } = await supabase
       .from("system_settings")
       .select("value")
@@ -88,7 +103,7 @@ export async function getAiDailyTelemetry(): Promise<AiDailyTelemetry> {
     total_prompt_tokens: 0,
     total_candidates_tokens: 0,
     total_tokens: 0,
-    last_model_used: "gemini-3.7-flash",
+    last_model_used: DEFAULT_PRIMARY_MODEL,
     last_request_at: new Date().toISOString(),
     error_429_count: 0,
   };

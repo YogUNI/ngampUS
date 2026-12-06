@@ -1,7 +1,8 @@
 import Link from "next/link";
 import { CheckCircle2, Circle, ListTodo, Star } from "lucide-react";
-import { format, parseISO, differenceInCalendarDays } from "date-fns";
+import { format, parseISO } from "date-fns";
 import { id } from "date-fns/locale";
+import { wibCalendarDayDiff } from "@/lib/date-wib";
 import { createClient } from "@/lib/supabase/server";
 import { ConfirmDeleteForm } from "@/components/ui/confirm-delete-form";
 import { completeActivity, deleteActivity, updateActivityStatus, togglePortfolio } from "./actions";
@@ -91,8 +92,6 @@ export default async function ActivitiesPage({ searchParams }: { searchParams: P
     completed: scopedActivities.filter((a) => a.status === "selesai").length,
   };
 
-  const todayStr = format(new Date(), "yyyy-MM-dd");
-
   return (
     <div className="mx-auto max-w-6xl px-4 py-6 sm:px-8 sm:py-8 lg:px-10">
       {/* ── Executive Header for Kegiatan (Consistent with App Identity) ── */}
@@ -174,7 +173,7 @@ export default async function ActivitiesPage({ searchParams }: { searchParams: P
                   // Urgency calculation for deadline
                   let urgencyBadge = null;
                   if (activity.deadline && !isSelesai) {
-                    const daysDiff = differenceInCalendarDays(parseISO(activity.deadline), new Date());
+                    const daysDiff = wibCalendarDayDiff(activity.deadline);
                     if (daysDiff < 0) {
                       urgencyBadge = (
                         <span className="inline-flex items-center gap-1 rounded-md bg-rose-50 text-rose-700 dark:bg-rose-950/60 dark:text-rose-300 border border-rose-200/60 dark:border-rose-900/50 px-2 py-0.5 text-[10px] font-bold">

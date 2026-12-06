@@ -19,9 +19,15 @@ export function StandaloneRedirectGuard() {
       const checkAndRedirect = async () => {
         try {
           const supabase = createClient();
-          const { data: { session } } = await supabase.auth.getSession();
-          if (session) {
-            router.replace("/dashboard");
+          const { data: { user } } = await supabase.auth.getUser();
+          if (user) {
+            const { data: profile } = await supabase
+              .from("profiles")
+              .select("role")
+              .eq("id", user.id)
+              .maybeSingle();
+
+            router.replace(profile?.role === "superadmin" ? "/admin" : "/dashboard");
           } else {
             router.replace("/login");
           }

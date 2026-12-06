@@ -16,6 +16,7 @@ import {
   BarChart3
 } from "lucide-react";
 import { getAiDailyTelemetry, DAILY_REQUEST_LIMIT } from "@/lib/ai-telemetry";
+import { GEMINI_MODEL_SPECS } from "@/lib/gemini";
 
 export const dynamic = "force-dynamic";
 
@@ -180,7 +181,7 @@ export default async function AdminAiGatewayPage() {
             <div className="rounded-xl border border-slate-800/80 bg-slate-950/60 p-3">
               <span className="text-[11px] font-medium text-slate-400 block">Model Aktif Terakhir</span>
               <p className="text-xs font-bold text-emerald-400 font-mono mt-1.5 truncate">
-                {telemetry.last_model_used || "gemini-2.5-flash"}
+                {telemetry.last_model_used || GEMINI_MODEL_SPECS[0].name}
               </p>
               <span className="text-[10px] text-slate-500 block mt-0.5">Primary Tier</span>
             </div>
@@ -298,109 +299,54 @@ export default async function AdminAiGatewayPage() {
         </div>
 
         <div className="mt-6 grid grid-cols-1 md:grid-cols-4 gap-4">
-          {/* Tier 1 */}
-          <div className="rounded-xl border border-emerald-500/30 bg-slate-950/80 p-4 relative flex flex-col justify-between">
-            <div>
-              <div className="flex items-center justify-between">
-                <span className="rounded-full bg-emerald-500/10 border border-emerald-500/30 px-2 py-0.5 text-[9px] font-mono font-semibold text-emerald-400 uppercase">
-                  Primary Node
-                </span>
-                <span className="text-[10px] font-mono text-slate-400">~350ms</span>
+          {GEMINI_MODEL_SPECS.map((node, idx) => {
+            const isPrimary = idx === 0;
+            return (
+              <div
+                key={node.name}
+                className={`rounded-xl border p-4 relative flex flex-col justify-between ${
+                  isPrimary
+                    ? "border-emerald-500/30 bg-slate-950/80"
+                    : "border-slate-800 bg-slate-950/60"
+                }`}
+              >
+                <div>
+                  <div className="flex items-center justify-between">
+                    <span
+                      className={`rounded-full px-2 py-0.5 text-[9px] font-mono uppercase ${
+                        isPrimary
+                          ? "bg-emerald-500/10 border border-emerald-500/30 font-semibold text-emerald-400"
+                          : "bg-slate-800 border border-slate-700 font-medium text-slate-300"
+                      }`}
+                    >
+                      {node.tierLabel}
+                    </span>
+                    <span className={`text-[10px] font-mono ${isPrimary ? "text-slate-400" : "text-slate-500"}`}>
+                      {node.latencyLabel}
+                    </span>
+                  </div>
+                  <h3 className="text-sm font-bold text-white mt-3">{node.name}</h3>
+                  <p className="text-xs text-slate-400 mt-1 leading-relaxed">
+                    {node.description}
+                  </p>
+                </div>
+                <div className="mt-4 pt-3 border-t border-slate-800/80 text-[11px] font-mono space-y-1 text-slate-400">
+                  <div className="flex justify-between">
+                    <span>Context:</span>
+                    <span className={isPrimary ? "text-emerald-400 font-semibold" : "text-slate-300"}>
+                      {node.contextTokens}
+                    </span>
+                  </div>
+                  <div className="flex justify-between">
+                    <span>Status:</span>
+                    <span className={isPrimary ? "text-emerald-400 font-semibold" : "text-slate-400"}>
+                      {node.statusLabel}
+                    </span>
+                  </div>
+                </div>
               </div>
-              <h3 className="text-sm font-bold text-white mt-3">gemini-2.5-flash</h3>
-              <p className="text-xs text-slate-400 mt-1 leading-relaxed">
-                Model default berlatensi rendah untuk seluruh tutor akademik dan ringkasan modul.
-              </p>
-            </div>
-            <div className="mt-4 pt-3 border-t border-slate-800/80 text-[11px] font-mono space-y-1 text-slate-400">
-              <div className="flex justify-between">
-                <span>Context:</span>
-                <span className="text-emerald-400 font-semibold">1,048,576</span>
-              </div>
-              <div className="flex justify-between">
-                <span>Status:</span>
-                <span className="text-emerald-400 font-semibold">Active Serving</span>
-              </div>
-            </div>
-          </div>
-
-          {/* Tier 2 */}
-          <div className="rounded-xl border border-slate-800 bg-slate-950/60 p-4 relative flex flex-col justify-between">
-            <div>
-              <div className="flex items-center justify-between">
-                <span className="rounded-full bg-slate-800 border border-slate-700 px-2 py-0.5 text-[9px] font-mono font-medium text-slate-300 uppercase">
-                  Failover 1
-                </span>
-                <span className="text-[10px] font-mono text-slate-500">Standby</span>
-              </div>
-              <h3 className="text-sm font-bold text-white mt-3">gemini-2.0-flash</h3>
-              <p className="text-xs text-slate-400 mt-1 leading-relaxed">
-                Rute redundansi generasi 2.0 jika model utama mengalami antrean rate limit.
-              </p>
-            </div>
-            <div className="mt-4 pt-3 border-t border-slate-800/80 text-[11px] font-mono space-y-1 text-slate-400">
-              <div className="flex justify-between">
-                <span>Context:</span>
-                <span className="text-slate-300">1,048,576</span>
-              </div>
-              <div className="flex justify-between">
-                <span>Status:</span>
-                <span className="text-slate-400">Hot Standby</span>
-              </div>
-            </div>
-          </div>
-
-          {/* Tier 3 */}
-          <div className="rounded-xl border border-slate-800 bg-slate-950/60 p-4 relative flex flex-col justify-between">
-            <div>
-              <div className="flex items-center justify-between">
-                <span className="rounded-full bg-slate-800 border border-slate-700 px-2 py-0.5 text-[9px] font-mono font-medium text-slate-300 uppercase">
-                  Failover 2
-                </span>
-                <span className="text-[10px] font-mono text-slate-500">Standby</span>
-              </div>
-              <h3 className="text-sm font-bold text-white mt-3">gemini-1.5-flash</h3>
-              <p className="text-xs text-slate-400 mt-1 leading-relaxed">
-                Rute cadangan stabil dengan throughput tinggi untuk menjaga layanan tetap online.
-              </p>
-            </div>
-            <div className="mt-4 pt-3 border-t border-slate-800/80 text-[11px] font-mono space-y-1 text-slate-400">
-              <div className="flex justify-between">
-                <span>Context:</span>
-                <span className="text-slate-300">1,048,576</span>
-              </div>
-              <div className="flex justify-between">
-                <span>Status:</span>
-                <span className="text-slate-400">Hot Standby</span>
-              </div>
-            </div>
-          </div>
-
-          {/* Tier 4 */}
-          <div className="rounded-xl border border-slate-800 bg-slate-950/60 p-4 relative flex flex-col justify-between">
-            <div>
-              <div className="flex items-center justify-between">
-                <span className="rounded-full bg-slate-800 border border-slate-700 px-2 py-0.5 text-[9px] font-mono font-medium text-slate-300 uppercase">
-                  Safety Net
-                </span>
-                <span className="text-[10px] font-mono text-slate-500">Ultra-Light</span>
-              </div>
-              <h3 className="text-sm font-bold text-white mt-3">gemini-2.0-flash-lite</h3>
-              <p className="text-xs text-slate-400 mt-1 leading-relaxed">
-                Node pemulihan beban ringan untuk memastikan setiap interaksi pengguna selesai 100%.
-              </p>
-            </div>
-            <div className="mt-4 pt-3 border-t border-slate-800/80 text-[11px] font-mono space-y-1 text-slate-400">
-              <div className="flex justify-between">
-                <span>Context:</span>
-                <span className="text-slate-300">1,048,576</span>
-              </div>
-              <div className="flex justify-between">
-                <span>Status:</span>
-                <span className="text-slate-400">Emergency Net</span>
-              </div>
-            </div>
-          </div>
+            );
+          })}
         </div>
       </div>
 
